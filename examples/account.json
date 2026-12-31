@@ -1,0 +1,36 @@
+{
+  "styles": {
+    "Samplea": {
+      "owned": true,
+      "breakthrough": 0
+    },
+    "Sampleb": {
+      "owned": true,
+      "breakthrough": 0
+    },
+    "Samplec": {
+      "owned": true,
+      "breakthrough": 0
+    },
+    "Sampled": {
+      "owned": true,
+      "breakthrough": 0
+    },
+    "Samplee": {
+      "owned": true,
+      "breakthrough": 0
+    },
+    "Samplef": {
+      "owned": true,
+      "breakthrough": 0
+    }
+  },
+  "equipment": {
+    "necklace": [
+      {
+        "item_id": "SpPendant",
+        "quantity": 1
+      }
+    ]
+  }
+}

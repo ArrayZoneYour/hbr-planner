@@ -1,0 +1,12 @@
+{
+  "slots": [
+    {"roles": ["Attacker", "Breaker"]},
+    {"roles": ["Buffer", "Admiral"]},
+    {"roles": ["Defender", "Healer"]},
+    {"roles": ["Debuffer"]},
+    {"roles": ["Blaster", "Breaker"]},
+    {"roles": ["Attacker", "Rider"]}
+  ],
+  "limit": 3,
+  "prefer": {}
+}

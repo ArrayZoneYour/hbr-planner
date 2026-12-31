@@ -1,0 +1,223 @@
+{
+  "demo": true,
+  "title": "先攒够 SP 再开大",
+  "edition": 1,
+  "at": "合成场景",
+  "mode": "ex",
+  "rule": "none",
+  "initial_od": 10000,
+  "assumptions": [
+    "虚构六人队。按每个有效命中 0.25% OD、每次有效主动增减益 12% OD 演示。",
+    "敌方第一回合命中前排并施加一回合麻痹。受击按设定值演示，未模拟敌人 AI。"
+  ],
+  "setup": "T1 先开 OD1。敌方麻痹前排后，T2 三列一起换。",
+  "members": {
+    "a": {
+      "name": "阿澄",
+      "style": "Samplea",
+      "sp": 6,
+      "style_name": "侧翼掩护",
+      "dp": 5000,
+      "skills": {
+        "guard": {
+          "name": "列阵",
+          "cost": 4,
+          "target": "front",
+          "kind": "support",
+          "effect": true
+        }
+      }
+    },
+    "b": {
+      "name": "铃音",
+      "style": "Sampleb",
+      "sp": 8,
+      "style_name": "先手指挥",
+      "dp": 5000,
+      "skills": {
+        "rally": {
+          "name": "鼓舞",
+          "cost": 6,
+          "target": "self",
+          "kind": "support",
+          "effect": true,
+          "extra": "self",
+          "uses": 1
+        },
+        "boost": {
+          "name": "鼓点",
+          "cost": 7,
+          "target": "ally",
+          "kind": "support",
+          "refund": {
+            "to": "target",
+            "value": 3
+          },
+          "uses": 1
+        }
+      },
+      "gear": [
+        "SpPendant"
+      ]
+    },
+    "c": {
+      "name": "千夏",
+      "style": "Samplec",
+      "sp": 6,
+      "style_name": "火力支援",
+      "dp": 5000,
+      "skills": {
+        "shatter": {
+          "name": "削甲",
+          "cost": 6,
+          "target": "enemy",
+          "kind": "weak",
+          "hits": 3,
+          "effect": true
+        }
+      }
+    },
+    "d": {
+      "name": "小凛",
+      "style": "Sampled",
+      "sp": 6,
+      "style_name": "掩护队友",
+      "dp": 5000,
+      "skills": {
+        "focus": {
+          "name": "掩护",
+          "cost": 6,
+          "target": "other_front",
+          "kind": "support",
+          "effect": true
+        }
+      }
+    },
+    "e": {
+      "name": "陆",
+      "style": "Samplee",
+      "sp": 6,
+      "style_name": "集中破盾",
+      "dp": 5000,
+      "skills": {
+        "pierce": {
+          "name": "破阵",
+          "cost": 10,
+          "target": "enemy",
+          "kind": "attack",
+          "hits": 5
+        }
+      }
+    },
+    "f": {
+      "name": "雪",
+      "style": "Samplef",
+      "sp": 6,
+      "style_name": "最后一击",
+      "dp": 5000,
+      "skills": {
+        "final": {
+          "name": "追星",
+          "cost": 14,
+          "target": "enemy",
+          "kind": "finish",
+          "hits": 8
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "turn": 1,
+      "phase": "od",
+      "open": 1,
+      "seats": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+      ],
+      "actions": {
+        "a": "guard",
+        "b": "rally",
+        "c": "shatter"
+      },
+      "note": "先开 OD1，铃音的 8 SP 变为 13，两招刚好用完"
+    },
+    {
+      "turn": 1,
+      "phase": "extra",
+      "seats": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+      ],
+      "actions": {
+        "b": {
+          "skill": "boost",
+          "target": "f"
+        }
+      },
+      "note": "只操作前中，补给后右的雪"
+    },
+    {
+      "turn": 1,
+      "phase": "natural",
+      "seats": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+      ],
+      "actions": {
+        "a": "normal",
+        "b": "normal",
+        "c": "normal"
+      },
+      "enemy": {
+        "name": "麻痹前排",
+        "status": [
+          {
+            "kind": "paralysis",
+            "targets": "front",
+            "turns": 1
+          }
+        ],
+        "damage": {
+          "a": 3000,
+          "b": 3200,
+          "c": 2700
+        }
+      },
+      "note": "下回合把这三人换到后排"
+    },
+    {
+      "turn": 2,
+      "phase": "natural",
+      "seats": [
+        "d",
+        "e",
+        "f",
+        "a",
+        "b",
+        "c"
+      ],
+      "actions": {
+        "d": {
+          "skill": "focus",
+          "target": "f"
+        },
+        "e": "pierce",
+        "f": "final"
+      },
+      "note": "前左掩护前右，前中先攻击，雪收尾"
+    }
+  ]
+}

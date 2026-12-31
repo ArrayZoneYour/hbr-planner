@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>HBR Planner · 我的持有</title>
+<link rel="stylesheet" href="workbench.css">
+<script src="workbench.js" defer></script>
+</head>
+<body>
+<header><div class="wrap nav"><strong>HBR <span>Planner</span></strong><span>日服</span>
+<a href="examples/preview.html" target="_blank" rel="noopener">查看排轴示例 ↗</a></div></header>
+<main class="wrap">
+<div class="intro"><div><h1>我的持有</h1>
+<p>手动登记这次打算用的风格和装备。只在当前页面处理，关页前请导出。</p></div>
+<div class="tools">
+<button id="tables">选择资料表</button><input type="file" id="source" accept=".json" multiple hidden>
+<button id="restore">导入存档</button><input type="file" id="input" accept=".json" hidden>
+<button id="save" class="primary" disabled>导出账号</button>
+</div></div>
+<p id="notice" role="status" aria-live="polite">未加载资料表</p>
+<section id="onboard">
+<h2>第一次排轴</h2>
+<ol>
+<li><b>把日服资料放在本机</b><p>按 README 的说明取得公共表。点「选择资料表」，至少选择 <code>styles.json</code>。同时选入 <code>zhTW.json</code> 可显示繁中名称，选入饰品、芯片和增幅器表可录入装备。</p></li>
+<li><b>勾选风格，填写突破</b><p>同一角色的等级可以共用。按实际填写部队等级、技能格和大师解锁。忘了的字段可以留空。</p></li>
+<li><b>保存后交给你的 AI</b><p>把导出的 <code>account.json</code> 放进 <code>local/</code>。照 README 生成当期资料，再用自己的目标分提问。</p></li>
+</ol>
+<p class="fine">这里不需要游戏账号和密码。已有存档可以在加载原表后导入。</p>
+</section>
+<section id="book" hidden>
+<nav aria-label="录入内容"><button class="tab" aria-pressed="true" data-tab="cards">角色与风格</button>
+<button class="tab" aria-pressed="false" data-tab="gear">装备数量</button>
+<button class="tab" aria-pressed="false" data-tab="squad">部队与提问</button><span id="summary"></span></nav>
+<div id="filter"><input type="search" id="find" placeholder="搜姓名、风格、技能或 ID" aria-label="筛选">
+<select id="group" aria-label="选择类别"></select>
+<label><input id="own" type="checkbox"> 只看已登记</label><small id="matches"></small></div>
+<div id="cards" class="panel">
+<div class="scroll"><table><thead><tr><th>持有</th><th>角色 / 部队</th><th>风格</th><th>突破</th><th>风格等级</th><th>开花</th></tr></thead><tbody id="list"></tbody></table></div>
+<aside id="detail"><h2>角色养成</h2><p>点角色名，填写等级和解锁情况。</p></aside></div>
+<div id="gear" class="panel" hidden>
+<p class="fine">只填数量。随机词条、魂等级、已激活宝玉等细节可在 JSON 里补。已有多件带不同词条的装备请直接在存档里编辑。</p>
+<div class="scroll"><table><thead><tr><th>装备</th><th>类别</th><th>标识符</th><th>数量</th></tr></thead><tbody id="items"></tbody></table></div>
+</div>
+<div id="squad" class="panel" hidden>
+<h2>已解锁的部队同步</h2><div id="levels"></div>
+<h2>给 AI 的问题</h2>
+<p>把账号文件放进 <code>local/</code>，先按 README 准备资料。期数和目标分可以直接改。</p>
+<textarea id="question" rows="5" aria-label="提问示例"></textarea>
+<button id="selectAll">选中提示词</button>
+</div></section>
+<footer>源码公开，采用自定义许可。请勿将代码交给 Claude 或 Anthropic 服务。<a href="LICENSE">查看许可</a></footer>
+</main>
+<noscript>此离线页面需要启用 JavaScript。</noscript>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>演示 · 先攒够 SP 再开大</title><style>:root{color-scheme:light;--bg:#f7f9f8;--sheet:#fff;--ink:#22353a;--sub:#50676c;--quiet:#61767a;--rule:#d9e3e4;--brand:#11686d;--stage:#e8f1ef;--stage-ink:#315d5d;--head:#f5f8f8;--help:#eef8f4;--help-ink:#106651;--attack:#edf4fc;--attack-ink:#285884;--weak:#f5eff9;--weak-ink:#714482;--fin:#fff0df;--fin-ink:#85461d;font:15px/1.48 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:1490px;margin:auto;padding:24px clamp(13px,2.6vw,41px) 26px}p,h1,h2,h3{margin:0}h1,h2,h3{line-height:1.22}a{color:var(--brand);text-underline-offset:3px}button,select{font:inherit;color:inherit}button,summary,select{cursor:pointer}:focus-visible{outline:3px solid #b8832c;outline-offset:-2px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}.mast{display:flex;justify-content:space-between;align-items:center;gap:20px}.mast h1{font-size:clamp(24px,2.45vw,36px);font-weight:740;letter-spacing:-.04em}.mast em{font-style:normal;color:var(--brand);font-variant-numeric:tabular-nums}.sep{color:#bdcbcb;font-weight:400;font-size:.8em}.mast p{margin-top:6px;font-size:14px;color:var(--sub)}.mast p span{color:#829e9d}.mast p b{color:var(--brand)}.deadline{color:var(--quiet);font-size:12px}.mast i,.axis-title p i{display:inline-block;margin:0 7px;width:2px;height:2px;border-radius:50%;background:currentColor;vertical-align:middle}
+nav{display:flex;align-items:stretch;justify-content:space-between;gap:12px;border-bottom:1px solid #cdd9d9;margin-top:11px}.teams,.more{display:flex;gap:20px}.more{gap:16px}nav a{position:relative;padding:9px 2px 10px;color:var(--sub);text-decoration:none;font-weight:650}nav .more a{font-size:13px;align-self:end}nav a.current{color:var(--brand)}nav a.current:after{content:"";background:var(--brand);position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:2px 2px 0 0}nav a.squad-on:not(.current){color:var(--brand)}nav a:hover{color:var(--brand)}.axis-title{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 2px 10px}.axis-title>div:first-child{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.axis-title h2{font-size:18px;font-weight:720}.axis-title p{color:var(--sub);font-size:13px}.key{display:flex;gap:12px;flex-shrink:0;font-size:12px;color:var(--sub)}.key span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}.k1:before{background:#67ab96}.k2:before{background:#b396c3}.k3:before{background:#81a9d0}.k4:before{background:#d99d69}
+.frame{background:var(--sheet);border:1px solid #ccdada;border-radius:9px;overflow:clip}.axis{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;text-align:center}.axis th,.axis td{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}.axis tr>*:last-child{border-right:0}.axis tbody:last-child tr:not([hidden]):last-of-type>*{border-bottom:0}.axis thead th{background:var(--head);position:sticky;top:0;z-index:2;padding:7px 4px}.axis .first{width:11%;font-size:14px;text-align:left;padding-left:12px}.first small,.who small{display:block;color:var(--quiet);font-size:11px;font-weight:450;line-height:1.35}.who{display:flex;align-items:center;justify-content:center;gap:8px;text-align:left}.who img,.mobile-who img,.kit img{border-radius:50%;object-fit:cover;background:#e4eeee;flex:none}.who img{width:40px;height:40px}.who b{font-size:16px}.stage th{text-align:left;padding:4px 12px;background:var(--stage);color:var(--stage-ink);font-size:12px}.stage b{margin-right:13px}.stage span{font-weight:450}.action td{height:55px;padding:5px 6px}.action .rhead{background:#f4f7f7;padding:0;text-align:left}.turn{padding:7px 10px 7px 12px;display:grid;grid-template-columns:1fr auto;width:100%;align-items:center;position:relative;text-align:left;line-height:1.26;border:0;background:transparent}.turn b{font-size:14px;letter-spacing:.01em}.turn .phase{grid-row:2;font-size:11px;font-weight:500;color:var(--sub);margin-top:3px}.phase.extra{color:var(--weak-ink)}.phase.od{color:#846024}.turn i{font-style:normal;color:#6d8586;font-size:16px;grid-column:2;grid-row:1 / 3}.turn[aria-expanded=true] i{transform:rotate(180deg)}button.turn:hover,.action.opened .rhead{background:#e6f0ee}.noterow td{background:#fffcf3;color:#4c5e5d;padding:7px 12px;text-align:left;font-size:13px;line-height:1.5}.noterow b{color:#655637}.skill strong{display:block;line-height:1.38;font-size:clamp(14px,1.16vw,17px);font-weight:700}.skill>span,.event span{display:block;color:#40575d;line-height:1.38;font-size:12px;font-weight:450;margin-top:2px}.skill em{font-style:normal;font-variant-numeric:tabular-nums}.support{background:var(--help);color:var(--help-ink)}.attack,.assistHit{background:var(--attack);color:var(--attack-ink)}.weak{background:var(--weak);color:var(--weak-ink)}.finish{background:var(--fin);color:var(--fin-ink)}.bench{color:#a9bbbe;font-size:13px}.ordinary{color:var(--sub)}.event{text-align:left;background:#f2f6f9;padding-left:14px!important}.event strong{color:var(--attack-ink);font-size:15px}.mobile-who{display:none}.axisfoot{margin-top:8px;color:var(--quiet);font-size:12px}.source{color:var(--quiet);font-size:12px;border-top:1px solid var(--rule);margin-top:22px;padding-top:12px;line-height:1.9}.source a{margin-right:8px}
+.minorhead,.scoreview{padding-top:18px}.minorhead h2,.scoreview h2{font-size:22px}.minorhead p,.scoreview p{margin:5px 0;color:var(--sub);font-size:14px}.kit{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:white}.kit article{display:flex;align-items:flex-start;gap:10px;padding:13px;border:1px solid #eef2f1}.kit b,.kit small{display:block}.kit small{color:var(--brand);font-size:12px}.kit p,.prepnotes p{color:var(--sub);font-size:14px;margin-top:5px}.kit img{margin-top:2px}.prepnotes{margin-top:14px}.prepnotes details{padding:8px 2px;border-bottom:1px solid var(--rule)}.prepnotes summary{font-weight:650;color:var(--brand)}.controls{display:flex;gap:10px 16px;flex-wrap:wrap;margin:12px 0}.controls label{font-size:14px;color:var(--sub)}select{padding:3px 6px;border:1px solid var(--rule);background:white;border-radius:5px}.result{padding:10px 12px;background:var(--stage);font-weight:650;color:var(--brand);border-radius:4px}.scoregrid{width:100%;max-width:730px;border-collapse:collapse;text-align:left;margin:12px 0}.scoregrid th,.scoregrid td{border-bottom:1px solid var(--rule);padding:5px}.notes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 22px}.scoreview h3{margin:18px 0 8px}.notes b{font-size:14px}[hidden]{display:none!important}
+@media(max-width:950px){.axis-title{padding:9px 2px}.key{gap:7px}.who{gap:5px}.who img{width:32px;height:32px}.axis .first{width:12%}.kit{grid-template-columns:repeat(2,minmax(0,1fr))}.deadline{max-width:175px;text-align:right}}
+@media(max-width:730px){main{padding:13px 10px 20px}.mast{gap:6px}.mast h1{font-size:22px}.mast p{font-size:12px;margin-top:3px}.deadline{display:none}nav{margin-top:6px;gap:6px}.teams,.more{gap:11px}nav a{font-size:14px;padding:7px 0}nav .more a{font-size:12px}.axis-title{padding:8px 2px}.axis-title>div:first-child{gap:3px;display:block}.axis-title h2{display:none}.axis-title p{font-size:12px}.key{display:none}.axis,.axis tbody{display:block}.axis thead{display:none}.axis .action{display:grid;grid-template-columns:57px repeat(3,minmax(0,1fr))}.action td,.action th{height:auto;min-height:60px}.axis .bench{display:none}.action .rhead{grid-column:1;padding:0;border-right:1px solid var(--rule)}.turn{padding:6px;min-height:60px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}.turn b{font-size:13px}.turn .phase{font-size:10px}.turn i{display:block;position:absolute;right:4px;top:4px;font-size:12px}.axis .stage,.axis .stage th,.axis .noterow,.axis .noterow td{display:block}.stage th{padding:3px 7px}.axis .skill{padding:5px 4px;text-align:left;border-right:1px solid var(--rule)}.skill strong{font-size:14px}.skill>span{font-size:11px}.mobile-who{display:flex;align-items:center;gap:3px;color:#365156;font-size:11px;line-height:1.2;margin-bottom:3px;font-weight:650}.mobile-who img{height:21px;width:21px}.event{grid-column:2/-1;display:flex;flex-direction:column;justify-content:center}.noterow td{font-size:12px}.kit,.notes{grid-template-columns:1fr}.axis tbody{border-bottom:1px solid var(--rule)}.axis .action>*{border-bottom:0}.controls{gap:6px}.source{font-size:11px}}
+@media print{main{max-width:none;padding:0}.teams,.more,.turn i,nav,.axisfoot,.source{display:none}section.sheet[hidden]{display:block!important}.sheet~.sheet{break-before:page}.axis thead th{position:static}.axis tbody{break-inside:avoid}.skill,.stage th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+.replayline{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 11px;margin:0 2px 8px;color:var(--sub);font-size:12px}.replayline b{color:var(--brand)}.replayline a{font-weight:600}.scoregrid caption{text-align:left;font-size:13px;color:var(--sub);padding-bottom:6px}
+@media(max-width:730px){.action:has(td.skill:nth-of-type(6)):not(:has(td.bench)) .rhead{grid-row:1/span 2}.replayline{gap:1px 6px;font-size:11px}}
+.nexttry{margin-top:16px;max-width:980px;border-left:3px solid #34827b;padding:0 14px}.nexttry>b{color:var(--brand)}.nexttry p{font-size:14px;margin:5px 0;color:var(--sub)}
+/* The action grid, typography and skill colors come from the #106 squad guide. */
+.axis thead{position:sticky;top:0;z-index:3}
+.axis thead th{box-shadow:inset 0 -1px #c5d4d3}
+.axis .stage th{padding:6px 12px;font-weight:500}
+.axis .stage b{font-size:13px}
+.axis .skill{padding-inline:5px}
+.axis .skill>span{line-height:1.42}
+.axis .turn{min-height:54px}
+.action.opened .rhead{box-shadow:inset 3px 0 #16736d}
+.noterow p+p{margin-top:3px}
+.below{padding-top:19px}
+.below h2{font-size:21px}
+.below h3{font-size:16px;margin:22px 0 7px}
+.below>p,.below li{font-size:14px;line-height:1.65;color:var(--sub)}
+.below>p,.kit p{margin-top:6px}
+.below ul{margin:7px 0;padding-left:20px;max-width:96ch}
+.below li{margin:5px 0}
+.setup{margin:9px 0 0;padding:9px 12px;border-left:3px solid #77a59a;background:#edf4f1;font-size:14px;color:var(--sub)}
+.setup b{margin-right:8px;color:var(--brand)}
+.numbers{display:flex;flex-wrap:wrap;gap:8px 18px;margin:13px 0}
+.numbers>div{border-left:3px solid #95b5aa;padding:3px 12px}
+.numbers span,.numbers b{display:block;font-variant-numeric:tabular-nums}
+.numbers span{font-size:12px;color:var(--sub)}
+.kit>div{display:flex;gap:10px;align-items:flex-start;padding:14px;border:1px solid #eef2f1}
+.kit p{font-size:14px}.kit small{line-height:1.45}
+.source a{margin-right:10px}
+nav a.subactive{color:var(--brand);box-shadow:inset 0 -2px var(--brand)}
+@media(min-width:731px){.frame{overflow:clip}.axis-title h2{font-size:17px}.skill strong{letter-spacing:.005em}}
+@media(max-width:730px){
+  .mast h1{font-size:clamp(19px,5.3vw,26px)}
+  .mast p{font-size:12px;margin-top:5px}.axis-title p{font-weight:600}
+  .axis .action{display:grid;grid-template-columns:57px repeat(3,minmax(0,1fr))}
+  .axis .action .skill{grid-column:var(--col);grid-row:var(--band);min-height:58px;overflow-wrap:anywhere}
+  .axis .action .rhead{grid-column:1;grid-row:1 / span var(--bands,1);min-height:40px}
+  .axis .action .turn{min-height:100%;padding:7px 4px;gap:2px}
+  .turn b{font-size:12px}.turn .phase{margin:0}
+  .turn i{font-size:10px;right:3px;top:2px}
+  .axis .stage th{padding:5px 7px}.stage b,.stage span{display:block}.stage b{margin-right:0}.stage span{font-size:11px}
+  .axis .skill strong{line-height:1.35}.axis .mobile-who{font-size:11px}
+  .axis .action.has-back-only .skill,.axis .action.has-back-only .rhead{grid-row:1}
+  .sheet .replayline{margin-bottom:8px}
+}
+@media print{.axis thead{position:static}.axis .frame{overflow:visible}.kit>div{break-inside:avoid}}
+
+.axis .skill.crash{box-shadow:inset 0 -3px #537b77}.axis .skill.crash>span{font-weight:750;color:#24534f}.sheet tbody[id]{scroll-margin-top:65px}.axis .turn .phase:nth-of-type(2){grid-row:3;grid-column:1}
+/* The position view follows the in-game formation; the character view keeps the roster order. */
+.axis-options, .axis-mode {display:flex;align-items:center;gap:16px}
+.axis-mode {gap:0;padding:2px;border:1px solid var(--rule);border-radius:6px;background:var(--head);white-space:nowrap}
+.axis-mode button {padding:3px 9px;border:0;border-radius:4px;background:transparent;color:var(--sub);font-size:12px}
+.axis-mode button[aria-pressed="true"] {background:var(--brand);color:white;font-weight:650}
+.seat-mode .character-cols, .character-mode .seat-groups, .character-mode .seat-lanes {display:none}
+.seat-mode .axis thead th {position:static}
+.seat-groups .front-group {background:#d9ece8;color:#195e59}
+.seat-groups .back-group {background:#e6eaf1;color:#424f67}
+.axis .seat-groups th {padding-block:4px;font-size:14px}
+.axis .seat-lanes th {padding-block:2px;color:#42595e;font-size:12px}
+.axis .back-group,
+.axis .seat-lanes th:nth-child(4), .seat-mode .action [data-seat="3"] {border-left:2px solid #96a9b2}
+.cell-who {display:flex;align-items:center;justify-content:center;gap:5px;line-height:1.25;margin-bottom:3px}
+.actor {display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:650;color:var(--ink)}
+.actor img {width:23px;height:23px;border-radius:50%;object-fit:cover}
+.seat-tag {display:inline-block;white-space:nowrap;padding:2px 5px;border-radius:3px;background:#e7ebeb;color:#43575c;font-size:12px;font-weight:700}
+[data-rank="front"] .seat-tag {background:#d8ebe7;color:#165951}
+[data-rank="back"] .seat-tag {background:#e1e6ef;color:#404e68}
+.skill[data-position="选招前"] .seat-tag {background:var(--head);color:var(--sub)}
+.character-mode .actor {display:none}
+.seat-mode .seat-tag {position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+.bench .actor {font-weight:500;color:#596b70}
+.idle {font-size:11px;color:#64777a}
+.seat-mode .bench {background:#fafbfb}
+.character-mode .bench .cell-who {display:none}
+@media(max-width:730px) {
+  .axis-options {margin-left:auto;gap:0}
+  .axis-title {gap:5px}
+  .axis-mode button {padding:3px 6px;font-size:11px}
+  .cell-who {justify-content:flex-start;flex-wrap:wrap;gap:3px}
+  .cell-who .actor {display:inline-flex;font-size:12px}
+  .actor img {width:17px;height:17px}
+  .seat-tag {font-size:11px}
+  .seat-mode .axis .action {grid-template-columns:48px 23px repeat(3,minmax(0,1fr))}
+  .seat-mode .axis .action .rhead {grid-column:1;grid-row:1 / span 2}
+  .seat-mode .axis .action td {grid-column:calc(var(--col) + 1);grid-row:var(--band)}
+  .seat-mode .axis .action::before, .seat-mode .axis .action::after {
+    display:grid;align-content:center;justify-content:center;grid-column:2;writing-mode:vertical-rl;
+    letter-spacing:.15em;font-size:12px;font-weight:700;border-right:1px solid var(--rule)
+  }
+  .seat-mode .axis .action::before {content:"前排";grid-row:1;background:#d9ece8;color:#195e59}
+  .seat-mode .axis .action::after {content:"后排";grid-row:2;background:#e6eaf1;color:#424f67}
+  .seat-mode .axis .action [data-rank="back"], .seat-mode .axis .action::after {border-top:1px solid #b5c3c9}
+  .seat-mode .axis .action .bench {display:flex;flex-direction:column;justify-content:center;min-height:0;padding:4px;text-align:left}
+  .seat-mode .bench .cell-who {margin:0}
+  .seat-mode .bench .idle {font-size:10px}
+  .seat-mode .axis .action [data-seat="3"] {border-left:0}
+  .seat-mode .cell-who::before {font-size:11px;font-weight:700;color:#53666c}
+  .seat-mode [data-seat="0"] .cell-who::before, .seat-mode [data-seat="3"] .cell-who::before {content:"左"}
+  .seat-mode [data-seat="1"] .cell-who::before, .seat-mode [data-seat="4"] .cell-who::before {content:"中"}
+  .seat-mode [data-seat="2"] .cell-who::before, .seat-mode [data-seat="5"] .cell-who::before {content:"右"}
+  .seat-mode .actor img {display:none}
+  .character-mode .axis .action .skill {grid-row:auto;grid-column:auto}
+  .character-mode .axis .action .rhead {grid-row:1 / span var(--actor-bands)}
+}
+@media print {.axis-mode {display:none}}
+</style></head><body><main>
+<header class="mast"><div><h1>积分挑战 <em>演示</em><span class="sep"> / </span>先攒够 SP 再开大</h1><p>EX · 不加挑战 <i></i> <b>共 4 动</b></p></div><div class="deadline">虚构演练 · 不可照搬</div></header>
+<nav aria-label="排轴导航"><div class="teams"><a href="#axis">行动总览</a></div><div class="more"><a data-view="roster" href="#roster">配队与技能</a><a data-view="score" href="#score">分数线</a></div></nav>
+<section id="axis" class="sheet seat-mode has-formation"><div class="axis-title"><div><h2>行动总览</h2><p>T1 先开 OD1。敌方麻痹前排后，T2 三列一起换。</p></div><div class="axis-options"><div class="axis-mode" role="group" aria-label="行动排列方式" hidden><button type="button" data-order="seat" aria-pressed="true">按站位</button><button type="button" data-order="character" aria-pressed="false">按角色</button></div><div class="key"><span class="k1">辅助</span><span class="k2">削弱</span><span class="k3">攻击</span><span class="k4">主炮</span></div></div></div>
+<div class="replayline"><b>合成示例</b><span>点回合查看选招时的 SP、OD 和敌方行动。</span><a href="#roster">完整配装 ↗</a></div>
+<div class="frame"><table class="axis"><caption class="sr">每次行动的角色、站位、技能和目标</caption><colgroup span="1"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup><thead><tr class="seat-groups"><th class="first" rowspan="2" scope="col">回合<small>点回合看提示</small></th><th scope="colgroup" colspan="3" class="front-group">前排</th><th scope="colgroup" colspan="3" class="back-group">后排</th></tr><tr class="seat-lanes"><th scope="col" class="front-lane"><span class="sr">前排</span>左</th><th scope="col" class="front-lane"><span class="sr">前排</span>中</th><th scope="col" class="front-lane"><span class="sr">前排</span>右</th><th scope="col" class="back-lane"><span class="sr">后排</span>左</th><th scope="col" class="back-lane"><span class="sr">后排</span>中</th><th scope="col" class="back-lane"><span class="sr">后排</span>右</th></tr><tr class="character-cols"><th scope="col" class="first">回合<small>点回合看提示</small></th><th scope="col"><div class="who"><div><b>阿澄</b><small>侧翼掩护</small></div></div></th><th scope="col"><div class="who"><div><b>铃音</b><small>先手指挥</small></div></div></th><th scope="col"><div class="who"><div><b>千夏</b><small>火力支援</small></div></div></th><th scope="col"><div class="who"><div><b>小凛</b><small>掩护队友</small></div></div></th><th scope="col"><div class="who"><div><b>陆</b><small>集中破盾</small></div></div></th><th scope="col"><div class="who"><div><b>雪</b><small>最后一击</small></div></div></th></tr></thead><tbody><tr class="stage"><th colspan="7"><b>按选招顺序</b><span>一次追加或 OD 行动单列一行</span></th></tr></tbody><tbody id="step-1"><tr class="action" style="--bands:1;--actor-bands:1"><th class="rhead" scope="row"><button class="turn" type="button" aria-controls="tip-step-1" aria-expanded="false"><b>T1</b><span class="phase">OD1 · 1</span><i aria-hidden="true">⌄</i></button></th><td class="skill support" data-member="0" data-person="阿澄" data-seat="0" data-rank="front" style="--col:2;--band:1" data-position="前左"><div class="cell-who"><span class="seat-tag">前排 · 左</span><span class="actor">阿澄</span></div><strong>列阵</strong><span class="target">我方前排</span></td><td class="skill support" data-member="1" data-person="铃音" data-seat="1" data-rank="front" style="--col:3;--band:1" data-position="前中"><div class="cell-who"><span class="seat-tag">前排 · 中</span><span class="actor">铃音</span></div><strong>鼓舞</strong><span class="target">自身</span></td><td class="skill weak" data-member="2" data-person="千夏" data-seat="2" data-rank="front" style="--col:4;--band:1" data-position="前右"><div class="cell-who"><span class="seat-tag">前排 · 右</span><span class="actor">千夏</span></div><strong>削甲</strong><span class="target">敌方</span></td><td data-member="3" data-person="小凛" data-seat="3" data-rank="back" style="--col:2;--band:2" data-position="后左" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 左</span><span class="actor">小凛</span></div><span class="idle">无指令</span></td><td data-member="4" data-person="陆" data-seat="4" data-rank="back" style="--col:3;--band:2" data-position="后中" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 中</span><span class="actor">陆</span></div><span class="idle">无指令</span></td><td data-member="5" data-person="雪" data-seat="5" data-rank="back" style="--col:4;--band:2" data-position="后右" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 右</span><span class="actor">雪</span></div><span class="idle">无指令</span></td></tr><tr id="tip-step-1" class="noterow" hidden><td colspan="7"><p>先开 OD1（开前 100%）。先开 OD1，铃音的 8 SP 变为 13，两招刚好用完。SP  阿澄 11→7，铃音 13→7，千夏 11→5。OD  0% → 36.75%，剩 8 格额度</p></td></tr></tbody><tbody id="step-2"><tr class="action" style="--bands:1;--actor-bands:1"><th class="rhead" scope="row"><button class="turn" type="button" aria-controls="tip-step-2" aria-expanded="false"><b>T1</b><span class="phase">追加</span><i aria-hidden="true">⌄</i></button></th><td data-member="0" data-person="阿澄" data-seat="0" data-rank="front" style="--col:2;--band:1" data-position="前左" class="bench"><div class="cell-who"><span class="seat-tag">前排 · 左</span><span class="actor">阿澄</span></div><span class="idle">无指令</span></td><td class="skill support" data-member="1" data-person="铃音" data-seat="1" data-rank="front" style="--col:3;--band:1" data-position="前中"><div class="cell-who"><span class="seat-tag">前排 · 中</span><span class="actor">铃音</span></div><strong>鼓点</strong><span class="target">雪</span></td><td data-member="2" data-person="千夏" data-seat="2" data-rank="front" style="--col:4;--band:1" data-position="前右" class="bench"><div class="cell-who"><span class="seat-tag">前排 · 右</span><span class="actor">千夏</span></div><span class="idle">无指令</span></td><td data-member="3" data-person="小凛" data-seat="3" data-rank="back" style="--col:2;--band:2" data-position="后左" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 左</span><span class="actor">小凛</span></div><span class="idle">无指令</span></td><td data-member="4" data-person="陆" data-seat="4" data-rank="back" style="--col:3;--band:2" data-position="后中" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 中</span><span class="actor">陆</span></div><span class="idle">无指令</span></td><td data-member="5" data-person="雪" data-seat="5" data-rank="back" style="--col:4;--band:2" data-position="后右" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 右</span><span class="actor">雪</span></div><span class="idle">无指令</span></td></tr><tr id="tip-step-2" class="noterow" hidden><td colspan="7"><p>只操作前中，补给后右的雪。SP  铃音 7→0。OD  36.75% → 36.75%，剩 8 格额度</p></td></tr></tbody><tbody id="step-3"><tr class="action" style="--bands:1;--actor-bands:1"><th class="rhead" scope="row"><button class="turn" type="button" aria-controls="tip-step-3" aria-expanded="false"><b>T1</b><span class="phase">自然</span><i aria-hidden="true">⌄</i></button></th><td class="skill ordinary" data-member="0" data-person="阿澄" data-seat="0" data-rank="front" style="--col:2;--band:1" data-position="前左"><div class="cell-who"><span class="seat-tag">前排 · 左</span><span class="actor">阿澄</span></div><strong>普攻</strong><span class="target">敌方</span></td><td class="skill ordinary" data-member="1" data-person="铃音" data-seat="1" data-rank="front" style="--col:3;--band:1" data-position="前中"><div class="cell-who"><span class="seat-tag">前排 · 中</span><span class="actor">铃音</span></div><strong>普攻</strong><span class="target">敌方</span></td><td class="skill ordinary" data-member="2" data-person="千夏" data-seat="2" data-rank="front" style="--col:4;--band:1" data-position="前右"><div class="cell-who"><span class="seat-tag">前排 · 右</span><span class="actor">千夏</span></div><strong>普攻</strong><span class="target">敌方</span></td><td data-member="3" data-person="小凛" data-seat="3" data-rank="back" style="--col:2;--band:2" data-position="后左" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 左</span><span class="actor">小凛</span></div><span class="idle">无指令</span></td><td data-member="4" data-person="陆" data-seat="4" data-rank="back" style="--col:3;--band:2" data-position="后中" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 中</span><span class="actor">陆</span></div><span class="idle">无指令</span></td><td data-member="5" data-person="雪" data-seat="5" data-rank="back" style="--col:4;--band:2" data-position="后右" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 右</span><span class="actor">雪</span></div><span class="idle">无指令</span></td></tr><tr id="tip-step-3" class="noterow" hidden><td colspan="7"><p>下回合把这三人换到后排。敌方行动 · 麻痹前排。SP  阿澄 7→7，铃音 0→0，千夏 5→5。OD  36.75% → 39%，剩 8 格额度</p></td></tr></tbody><tbody id="step-4"><tr class="action" style="--bands:1;--actor-bands:1"><th class="rhead" scope="row"><button class="turn" type="button" aria-controls="tip-step-4" aria-expanded="false"><b>T2</b><span class="phase">自然</span><i aria-hidden="true">⌄</i></button></th><td class="skill support" data-member="3" data-person="小凛" data-seat="0" data-rank="front" style="--col:2;--band:1" data-position="前左"><div class="cell-who"><span class="seat-tag">前排 · 左</span><span class="actor">小凛</span></div><strong>掩护</strong><span class="target">雪</span></td><td class="skill attack" data-member="4" data-person="陆" data-seat="1" data-rank="front" style="--col:3;--band:1" data-position="前中"><div class="cell-who"><span class="seat-tag">前排 · 中</span><span class="actor">陆</span></div><strong>破阵</strong><span class="target">敌方</span></td><td class="skill finish" data-member="5" data-person="雪" data-seat="2" data-rank="front" style="--col:4;--band:1" data-position="前右"><div class="cell-who"><span class="seat-tag">前排 · 右</span><span class="actor">雪</span></div><strong>追星</strong><span class="target">敌方</span></td><td data-member="0" data-person="阿澄" data-seat="3" data-rank="back" style="--col:2;--band:2" data-position="后左" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 左</span><span class="actor">阿澄</span></div><span class="idle">无指令</span></td><td data-member="1" data-person="铃音" data-seat="4" data-rank="back" style="--col:3;--band:2" data-position="后中" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 中</span><span class="actor">铃音</span></div><span class="idle">无指令</span></td><td data-member="2" data-person="千夏" data-seat="5" data-rank="back" style="--col:4;--band:2" data-position="后右" class="bench"><div class="cell-who"><span class="seat-tag">后排 · 右</span><span class="actor">千夏</span></div><span class="idle">无指令</span></td></tr><tr id="tip-step-4" class="noterow" hidden><td colspan="7"><p>前左掩护前右，前中先攻击，雪收尾。SP  小凛 13→7，陆 13→3，雪 16→2。OD  39% → 54.25%，剩 8 格额度</p></td></tr></tbody></table></div><div class="axisfoot">点回合名可展开操作提示。</div></section>
+<section class="below" id="roster" hidden><h2>配队与技能</h2><p class="setup">核对风格和装备后再进场。</p><div class="kit"><div><div><b>阿澄　侧翼掩护</b><p>列阵</p></div></div><div><div><b>铃音　先手指挥</b><p>鼓舞、鼓点　SpPendant</p></div></div><div><div><b>千夏　火力支援</b><p>削甲</p></div></div><div><div><b>小凛　掩护队友</b><p>掩护</p></div></div><div><div><b>陆　集中破盾</b><p>破阵</p></div></div><div><div><b>雪　最后一击</b><p>追星</p></div></div></div><p><a href="#axis">回到行动总览 ↑</a></p></section>
+<section class="below" id="score" hidden><h2>分数线</h2><h3>采用的假设</h3><p>虚构六人队。按每个有效命中 0.25% OD、每次有效主动增减益 12% OD 演示。 敌方第一回合命中前排并施加一回合麻痹。受击按设定值演示，未模拟敌人 AI。</p><h3>核对范围</h3><p>只核对声明的装备数量、行动与资源。技能训练、被动触发、命中、伤害和承伤仍以实战为准。</p><p><a href="#axis">回到行动总览 ↑</a></p></section>
+</main><script>const turns = document.querySelectorAll('button.turn');
+function selectTurn(button) {
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  for (const turn of turns) {
+    const selected = turn === button && open;
+    turn.setAttribute('aria-expanded', String(selected));
+    turn.closest('tr').classList.toggle('opened', selected);
+    document.getElementById(turn.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+turns.forEach(button => button.addEventListener('click', () => selectTurn(button)));
+function showView() {
+  const hash = location.hash.slice(1);
+  const active = ['roster','score'].includes(hash) ? hash : 'axis';
+  for (const id of ['axis','roster','score']) document.getElementById(id).hidden = id !== active;
+  for (const link of document.querySelectorAll('nav [data-view]')) {
+    const on = link.dataset.view === active;
+    link.classList.toggle('subactive',on);
+    if (on) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+  if (active !== 'axis') window.scrollTo(0,0);
+}
+window.addEventListener('hashchange', showView);
+showView();
+
+const axis = document.getElementById('axis');
+const switcher = axis.querySelector('.axis-mode');
+if (switcher) {
+  switcher.hidden = false;
+  for (const button of switcher.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      const order = button.dataset.order;
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      const key = order === 'seat' ? 'seat' : 'member';
+      for (const row of axis.querySelectorAll('tr.action')) {
+        const cells = Array.from(row.querySelectorAll('td'));
+        cells.sort((a, b) => Number(a.dataset[key]) - Number(b.dataset[key]));
+        row.append(...cells);
+      }
+      axis.classList.toggle('seat-mode', order === 'seat');
+      axis.classList.toggle('character-mode', order === 'character');
+      for (const choice of switcher.querySelectorAll('button')) {
+        choice.setAttribute('aria-pressed', String(choice === button));
+      }
+    });
+  }
+}
+</script></body></html>

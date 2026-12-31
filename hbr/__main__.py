@@ -1,0 +1,195 @@
+"""Command-line interface for the local HBR planning toolkit."""
+
+import argparse
+import sys
+from pathlib import Path
+
+from .account import review_account
+from .catalog import Catalog, indexed, prepare
+from .files import digest, integer, load, pretty, write
+from .panel import estimate
+from .replay import replay
+from .score import calculator, encounter
+from .teams import shortlist
+from .view import page
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+def parser():
+    p = argparse.ArgumentParser(description="本机准备 HBR 排轴数据，检查回合，输出离线站位表。")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def command(name, help, *groups):
+        q = sub.add_parser(name, help=help, description=help)
+        if "data" in groups:
+            q.add_argument("--data", type=Path, required=True, help="日服 JSON 所在目录")
+        if "account" in groups:
+            q.add_argument("--account", type=Path, required=True, help="本地库存 JSON")
+        if "out" in groups:
+            q.add_argument("--out", type=Path, required=True, help="新目录，不覆盖旧稿")
+        if "event" in groups:
+            q.add_argument("--event", type=int, required=True, help="期数")
+            q.add_argument("--at", required=True, help="带时区的时间，如 2026-12-28T12:00+09:00")
+            q.add_argument("--difficulty", type=int, default=40)
+        if "mode" in groups:
+            q.add_argument("--mode", choices=["normal", "ex"], required=True)
+        return q
+
+    command("demo", "运行虚构队伍示例，无需联网或账号", "out")
+    f = command("fetch", "仅此命令会按需下载公共原表，先确认来源条款", "out")
+    f.add_argument("--event", type=int, required=True)
+    command("prepare", "生成按期数筛选的本地资料夹", "data", "account", "event", "out")
+    command("event", "查看所选时间的挑战规则和敌方参数", "data", "event", "mode")
+    q = command("search", "查找风格与技能，支持繁中名称和英文 ID", "data")
+    q.add_argument("query")
+    q.add_argument("--account", type=Path)
+    q = command("detail", "只读查询单个标识符的原始资料", "data")
+    q.add_argument("kind", choices=["style", "skill", "gear", "enemy"])
+    q.add_argument("id")
+    q = command("panel", "按已知养成估算未装备面板", "data", "account")
+    q.add_argument("style")
+    q.add_argument("--all-nodes", action="store_true", help="把能力树全满当作筹备条件")
+    command("teams", "按持有、角色去重、六个位置与权重选队", "data", "account").add_argument(
+        "spec", type=Path
+    )
+    q = command("score", "由最高单动伤害估分，或反求目标所需伤害", "data", "event", "mode")
+    q.add_argument("--turn", type=int, required=True)
+    q.add_argument("--rule", required=True, help="本半期的 A、B… 或 none")
+    q.add_argument("--no-break", action="store_true", help="仅普通，无人破盾")
+    choice = q.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--target", type=int)
+    choice.add_argument("--damage", type=int)
+    q = command("check", "核对个人方案并导出资源账、六站位页面", "data", "account", "out")
+    q.add_argument("plan", type=Path)
+    q = command("compare", "与同一方案的一处实际读数对照，供 AI 修订")
+    q.add_argument("ledger", type=Path)
+    q.add_argument("observations", type=Path)
+    return p
+
+
+def compare(ledger, observations):
+    if not isinstance(observations, list) or not observations:
+        raise ValueError("需要非空观测列表")
+    rows = ledger["history"]
+    order = {"od_ready": 0, "before": 1, "ep_before": 2, "after": 3, "ep_after": 4, "od_end": 5}
+    entries = []
+    for o in observations:
+        n = integer(o["row"], "行号", 1, len(rows))
+        field = o["field"]
+        if field not in order or field not in rows[n - 1]:
+            raise ValueError("请核对 SP、EP 或 OD 读数的字段和账本")
+        person = o.get("actor")
+        value = rows[n - 1][field]
+        if field in ("before", "after", "ep_before", "ep_after"):
+            if not person:
+                raise ValueError("需要指定角色键")
+            value = value[person]
+        elif person is not None:
+            raise ValueError("OD 为全队资源")
+        observed = integer(o["actual"], "真机读数")
+        entries.append(
+            {
+                "row": n,
+                "field": field,
+                "actor": person,
+                "planned": value,
+                "observed": observed,
+                "difference": observed - value,
+            }
+        )
+    entries.sort(key=lambda x: (x["row"], order[x["field"]]))
+    return {
+        "first_difference": next((e for e in entries if e["difference"]), None),
+        "checked": len(entries),
+        "entries": entries,
+        "note": "仅覆盖已提交读数。差值不能独立证明原因。",
+    }
+
+
+def export(plan, account, out, catalog=None):
+    result = replay(plan, account, catalog)
+    result["fingerprint"] = {
+        "plan": digest(pretty(plan).encode()),
+        "account": digest(pretty(account).encode()),
+        "tables": catalog.hashes.copy() if catalog else {},
+    }
+    html = page(plan, result, catalog)
+    if out.exists():
+        raise ValueError("请选择未使用的输出目录")
+    out.mkdir(mode=0o700, parents=True)
+    write(out / "ledger.json", pretty(result))
+    write(out / "axis.html", html)
+    return {
+        "page": str(out / "axis.html"),
+        "ledger": str(out / "ledger.json"),
+        "windows": len(result["history"]),
+        "score": result["score"],
+        "warnings": result["warnings"],
+    }
+
+
+def run(a):
+    if a.cmd == "demo":
+        return export(load(EXAMPLES / "plan.json"), load(EXAMPLES / "account.json"), a.out)
+    if a.cmd == "fetch":
+        from .fetch import fetch
+
+        return fetch(integer(a.event, "期数", 1, 99999), a.out)
+    if a.cmd == "compare":
+        return compare(load(a.ledger), load(a.observations))
+    catalog = Catalog(a.data)
+    account = load(a.account) if getattr(a, "account", None) else None
+    if a.cmd == "check":
+        return export(load(a.plan), account, a.out, catalog)
+    if a.cmd == "search":
+        return catalog.search(a.query, account)
+    if a.cmd == "detail":
+        if a.kind == "enemy":
+            enemy = catalog.read(a.id)
+            if "pattern" not in enemy or enemy.get("label") != a.id:
+                raise ValueError("敌方标识不匹配")
+            return enemy
+        return {
+            "style": catalog.styles,
+            "skill": catalog.skills,
+            "gear": catalog.gear() if a.kind == "gear" else {},
+        }[a.kind][a.id]
+    if a.cmd == "teams":
+        return shortlist(catalog, account, load(a.spec))
+    if a.cmd == "panel":
+        review_account(account, catalog.styles)
+        return estimate(
+            a.style, account, catalog.styles, indexed(catalog.read("characters")), all_nodes=a.all_nodes
+        )
+    if a.cmd == "prepare":
+        return prepare(catalog, account, a.event, a.at, a.difficulty, a.out)
+    facts = encounter(catalog.event(a.event), a.mode, a.at, a.difficulty)
+    if a.cmd == "event":
+        return facts
+    score = calculator(facts, a.turn, a.rule, a.no_break)
+    return score.threshold(a.target) if a.target is not None else score.evaluate(a.damage)
+
+
+def main():
+    a = parser().parse_args()
+    try:
+        result = run(a)
+        sys.stdout.write(pretty(result))
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        TypeError,
+        IndexError,
+        AttributeError,
+        ArithmeticError,
+        RecursionError,
+    ) as exc:
+        print("未完成 ·", str(exc), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
