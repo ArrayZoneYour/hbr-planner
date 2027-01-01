@@ -5,15 +5,102 @@ from collections import Counter
 from types import SimpleNamespace as Obj
 from unittest.mock import patch
 
+from hbr.__main__ import parser
 from hbr.account import review_account
 from hbr.ex import FORMAT, Problem
 from hbr.ex_damage import Combat, Target, decay, Scenario
 from hbr.ex_flow import Flow, Threat, bind_attack, check_attack_up, enemy_actions
 from hbr.ex_gear import Armory, effects
 from hbr.ex_roles import JOBS
-from hbr.ex_search import advance, scenario_grid
+from hbr.ex_search import advance, find, scenario_grid
 from hbr.ex_turns import Move, decode_move, simulate
 from hbr.panel import STATS, estimate, zero
+
+
+class ScoreSearch(unittest.TestCase):
+    def choose(self, samples, *, target=100, optimize=True, approve=None, fits=None):
+        counts = Counter()
+        trails = [(name, [scores]) for name, scores in samples]
+
+        def combat(_, scenario):
+            def run(rows):
+                score = rows[0][scenario]
+                if isinstance(score, ValueError):
+                    raise score
+                return dict(score=score, last_row=1, windows=[dict(casts=[1, 2])])
+
+            return Obj(run=run)
+
+        with (
+            patch("hbr.ex_search.candidates", return_value=trails),
+            patch("hbr.ex_search.scenario_grid", return_value=(0, 1)),
+            patch("hbr.ex_search.Combat", side_effect=combat),
+        ):
+            return find(
+                None, target, 1, counts, optimize=optimize, approve=approve, fits=fits
+            ), counts
+
+    def test_default_stops_on_first_pass(self):
+        first, counts = self.choose([("A", (100, 120)), ("B", (140, 150))], optimize=False)
+        self.assertEqual(first, "A")
+        self.assertEqual(counts["simulations"], 2)
+
+    def test_maximize_minimum_not_highest_peak(self):
+        best, counts = self.choose(
+            [("A", (100, 100)), ("B", (140, 110)), ("C", (190, 101)), ("D", (109, 999))]
+        )
+        self.assertEqual(best, "B")
+        self.assertEqual(counts["simulations"], 7)
+
+    def test_ties_keep_first_and_failure_keeps_best_effort(self):
+        scores = [("A", (81, 93)), ("B", (82, 91)), ("C", (83, 82))]
+        self.assertEqual(self.choose(scores, target=80)[0], "B")
+        self.assertEqual(self.choose(scores, target=500)[0], "B")
+
+    def test_invalid_upgrade_never_sets_pruning_threshold(self):
+        scores = [("A", (101, 101)), ("X", (400, 400)), ("B", (110, 120))]
+        best, counts = self.choose(scores, approve=lambda name: name != "X")
+        self.assertEqual(best, "B")
+        self.assertEqual(counts["rejected_proposals"], 1)
+        self.assertEqual(self.choose(scores[:2], approve=lambda name: name != "X")[0], "A")
+
+    def test_short_on_slots_does_not_simulate_damage(self):
+        best, counts = self.choose([("X", (200, 300))], fits=lambda _: False)
+        self.assertIsNone(best)
+        self.assertEqual(counts["simulations"], 0)
+        self.assertEqual(counts["insufficient_slots"], 1)
+
+    def test_bad_later_roll_does_not_displace_legal_plan(self):
+        scores = [("A", (100, 100)), ("X", (400, ValueError("unsupported")))]
+        best, counts = self.choose(scores)
+        self.assertEqual(best, "A")
+        self.assertEqual(counts["unsafe"], 1)
+
+    def test_compare_more_than_one_party(self):
+        p = Problem.__new__(Problem)
+        p.groups = {k: [Obj(job=k, card={"chara_label": k})] for k in JOBS}
+        for char in ("later", "x"):
+            p.groups["rush"].append(Obj(job="rush", card={"chara_label": char}))
+        p.arm = Obj(errors=[])
+        low = ("first", (None, {"summary": {"meets_target": True, "minimum": 100}}, None))
+        high = ("better", (None, {"summary": {"meets_target": True, "minimum": 105}}, None))
+        with patch.object(p, "search_party", side_effect=[low, high, ValueError("invalid")]):
+            name, _, record = p.solve(4, optimize=True)
+            self.assertEqual(name, "better")
+            self.assertEqual(record["counts"]["parties"], 3)
+            self.assertEqual(record["rejected"], ["invalid"])
+            self.assertFalse(record["exhaustive"])
+        with patch.object(p, "search_party", side_effect=[low, high]) as search:
+            self.assertEqual(p.solve(4)[0], "first")
+            search.assert_called_once()
+
+    def test_cli_opt_in(self):
+        args = [
+            "solve-ex", "--account", "a", "--data", "b", "--out", "c",
+            "--event", "1", "--at", "2027-01-01T10:00+09:00",
+        ]
+        self.assertFalse(parser().parse_args(args).optimize)
+        self.assertTrue(parser().parse_args(args + ["--optimize"]).optimize)
 
 
 class Latent(unittest.TestCase):

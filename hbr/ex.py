@@ -4,13 +4,14 @@ from collections import Counter
 from itertools import islice
 from pathlib import Path
 
-from .ex_flow import Flow
+from .ex_flow import PASSIVE, TITLES, Flow
 from .ex_gear import Armory
 from .ex_report import build_page, measure, resource_check
 from .ex_roles import JOBS, parties, profiles
 from .ex_search import find
 from .ex_turns import decode_move, simulate
 from .files import digest, integer, keys, load, pretty, write
+from .loadout import slots
 from .score import encounter
 
 FORMAT = "hbr-ex-actions-v1"
@@ -102,37 +103,82 @@ class Problem:
         )
         return ledger, result, html
 
-    def solve(self, width, *, credit=""):
+    def search_party(self, team, width, counts, reasons, *, credit, optimize):
+        picks = self.arm.choose(team, self.element)
+        flow = self.flow(team, picks)
+
+        def proposal_for(moves):
+            return dict(
+                format=FORMAT,
+                inputs=self.bind,
+                party=picks,
+                moves=[r.export(flow) for r in moves],
+            )
+
+        def approve(moves):
+            try:
+                self.verify(proposal_for(moves), credit=credit)
+            except ValueError as exc:
+                if str(exc) not in reasons:
+                    reasons.append(str(exc))
+                return False
+            return True
+
+        limits = {
+            j: slots(self.a, p.card) - len(PASSIVE & flow.skills[j].keys())
+            for j, p in team.items() if optimize
+        }
+
+        def fits(moves):
+            for j in team:
+                active = {
+                    flow.skills[j][move.commands[j][0]]["label"]
+                    for move in moves
+                    if j in move.commands
+                }
+                if len(active) > limits[j]:
+                    why = f"{TITLES[j]}位（{j}）技能格不足或未登记"
+                    if why not in reasons:
+                        reasons.append(why)
+                    return False
+            return True
+
+        moves = find(
+            flow,
+            self.target,
+            width,
+            counts,
+            optimize=optimize,
+            approve=approve if optimize else None,
+            fits=fits if optimize else None,
+        )
+        if not moves:
+            raise ValueError("本次搜索没有找到满足行动与承伤约束的候选")
+        proposal = proposal_for(moves)
+        return proposal, self.verify(proposal, credit=credit)
+
+    def solve(self, width, *, credit="", optimize=False):
         integer(width, "搜索宽度", 1, 256)
         counts = Counter()
         best = None
         reasons = []
         missing = [j for j in JOBS if not self.groups[j]]
         if missing:
-            raise ValueError("没有可匹配的风格或已解锁技能 · " + ", ".join(missing))
+            labels = "、".join(f"{TITLES[j]}位（{j}）" for j in missing)
+            raise ValueError(f"当前战术缺少匹配的{labels}。请核对持有、突破被动和技能来源")
         for team in islice(parties(self.groups), 32):
             counts["parties"] += 1
             try:
-                picks = self.arm.choose(team, self.element)
-                flow = self.flow(team, picks)
-                moves = find(flow, self.target, width, counts)
-                if not moves:
-                    reasons.append("本次搜索没有找到满足行动与承伤约束的候选")
-                    continue
-                proposal = dict(
-                    format=FORMAT,
-                    inputs=self.bind,
-                    party=picks,
-                    moves=[r.export(flow) for r in moves],
+                proposal, output = self.search_party(
+                    team, width, counts, reasons, credit=credit, optimize=optimize
                 )
-                output = self.verify(proposal, credit=credit)
             except ValueError as exc:
                 reasons.append(str(exc))
                 continue
             summary = output[1]["summary"]
             if best is None or best[1][1]["summary"]["minimum"] < summary["minimum"]:
                 best = proposal, output
-            if summary["meets_target"]:
+            if summary["meets_target"] and not optimize:
                 break
         if not best:
             raise ValueError(
@@ -158,7 +204,9 @@ def run_ex(args, catalog, account, *, credit=""):
         raise ValueError("请选择未使用的输出目录，保留原稿")
     problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
     if args.cmd == "solve-ex":
-        proposal, output, search = problem.solve(args.width, credit=credit)
+        proposal, output, search = problem.solve(args.width, credit=credit, optimize=args.optimize)
+        if args.optimize:
+            search["objective"] = "maximize_minimum"
     else:
         proposal = load(args.proposal, limit=512 * 1024)
         output = problem.verify(proposal, credit=credit)

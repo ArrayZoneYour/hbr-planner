@@ -20,6 +20,23 @@ python -m hbr verify-ex local/answer/proposal.json --event 108 --at 2027-01-01T1
 - `ledger.json` 是六席逐动资源账。专用模拟先推导开场、实际费用、回复和受击，再把选招交给通用账本核对技能来源、装备和资源变化。`simulation.json` 包含单动伤害、破盾点、剩余血量、破坏率、首次击杀和敏感性。`search.json` 仅在求解时生成，列出候选数量和跳过的装备。
 - 若要交叉验收，请在另一份未改动的工具和相同输入上只复算提案。摘要用于发现输入差异，不能证明原表或库存正确。不要把本机输出交到公开仓库。
 
+<a id="optimize"></a>
+
+## 如何对比两份库存
+
+快排会在找到第一个达标方案后停止。提高一项属性可能让排在前面的方案提前达标。两次快排选出的动作可能不同，分数下降不能直接说明这项属性有负面效果。
+
+想冲分或比较改动，先从同一份存档另存一份 `local/test.json`，每次只调一项。给两次 `solve-ex` 都加 `--optimize`。例如在第 108 期后半使用挑战 D，目标维持 180 万。
+
+```sh
+python -m hbr solve-ex --optimize --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/account.json --rule D --target 1800000 --out local/before
+python -m hbr solve-ex --optimize --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/test.json --rule D --target 1800000 --out local/after
+```
+
+比较两份 `simulation.json` 里 `summary.minimum` 的数值，再看 `proposal.json` 中的配装和动作是否改变。分别用原先对应的存档复算。`--optimize` 只用于搜索，复算仍用 `verify-ex`。同一份原表、时间、目标分和挑战不变的前提下，库存变化也需要重新求解。
+
+冲分模式在原有队伍、配装与行动搜索范围内继续比较。若某一档已不高于当前方案的最低分，就不再计算该候选的其余档。最低分相同时保留较早找到的方案。新的领先候选还需通过资源和完整提案复算。未过线仍保留可验算的结果，退出码为 3。范围、候选数与实际模拟次数见 `search.json`。这里仍使用有限搜索和贪心装备分配，无法证明全局最优，也不能保证属性提高后所找到的分数一定上升。
+
 ## 给排轴页署名
 
 需要区分多个模型的方案时，给上面两条命令都加上**同一位提案者**的 `--model "示例模型" --model-version "1.2"`。把例子改成实际名称和版本。旧方案可以在 `verify-ex` 生成新页面时补上署名。只知道名字时省略版本，不知道是谁排的就省略两项。不要填入提示词、个人路径或账号。

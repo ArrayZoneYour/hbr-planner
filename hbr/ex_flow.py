@@ -14,7 +14,7 @@ TARGET = {"dance", "invite", "warm"}
 RECOVERY = {"dance": "target", "charge": "self", "barrage": "others"}
 EXTRA = {"dance": "self", "eye": "self", "cheer": "front"}
 PASSIVE = {"armor", "defend", "master"}
-TITLES = dict(recruit="招募", critical="暴击", field="阵", finish="终结", tempo="追加", rush="连发")
+TITLES = dict(recruit="招募", critical="暴击", field="领域", finish="终结", tempo="追加", rush="连发")
 
 
 @dataclass(frozen=True)

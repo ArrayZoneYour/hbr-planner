@@ -75,6 +75,11 @@ def parser():
         q.add_argument("--rule", help="本半期挑战字母，默认全能力规则中加分最高者")
         q.add_argument("--target", type=int, help="默认取 EX 非循环最高奖励")
         if verb == "solve-ex":
+            q.add_argument(
+                "--optimize",
+                action="store_true",
+                help="冲分。达到目标后继续搜索，在有限候选中比较最低模拟分",
+            )
             q.add_argument("--width", type=int, default=36, help="蓄力阶段每轮保留的候选数，1–256")
         else:
             q.add_argument("proposal", type=Path)

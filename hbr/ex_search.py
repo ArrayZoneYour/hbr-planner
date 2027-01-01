@@ -351,12 +351,9 @@ def scenario_grid(flow):
     ]
 
 
-def find(flow, target, width, counts):
-    """Branch on trigger and formation before comparing scored simulations."""
+def candidates(flow, width, counts):
+    """Branch on trigger and formation within the existing search limits."""
     variants = list(middle(flow))
-    best = None
-    best_score = -1
-    grid = scenario_grid(flow)
     for nodes in layers(flow, width, counts):
         examined = set()
         for base, plan in nodes:
@@ -414,23 +411,45 @@ def find(flow, target, width, counts):
                             # Validate cross-window insertions before scoring this branch.
                             counts["unsafe"] += 1
                             continue
-                        worst = inf
-                        for sc in grid:
-                            counts["simulations"] += 1
-                            z = Combat(flow, sc).run(rows)
-                            if z["last_row"] != len(rows) or len(z["windows"][-1]["casts"]) < 2:
-                                worst = -1
-                                break
-                            worst = min(worst, z["score"])
-                            if worst <= best_score:
-                                break
-                        if worst > best_score:
-                            best_score = worst
-                            best = path
-                            if worst >= target:
-                                return path
+                        yield path, rows
                 if len(examined) >= 16:
                     break
             if len(examined) >= 16:
                 break
+
+
+def find(flow, target, width, counts, *, optimize=False, approve=None, fits=None):
+    """Prune on the worst simulated score of an accepted candidate only."""
+    best = None
+    best_score = -1
+    grid = scenario_grid(flow)
+    for path, rows in candidates(flow, width, counts):
+        if fits is not None and not fits(path):
+            counts["insufficient_slots"] += 1
+            continue
+        worst = inf
+        for sc in grid:
+            counts["simulations"] += 1
+            try:
+                result = Combat(flow, sc).run(rows)
+            except ValueError:
+                if not optimize:
+                    raise
+                counts["unsafe"] += 1
+                worst = -1
+                break
+            if result["last_row"] != len(rows) or len(result["windows"][-1]["casts"]) < 2:
+                worst = -1
+                break
+            worst = min(worst, result["score"])
+            if worst <= best_score:
+                break
+        if worst <= best_score:
+            continue
+        if approve is not None and not approve(path):
+            counts["rejected_proposals"] += 1
+            continue
+        best_score, best = worst, path
+        if not optimize and worst >= target:
+            break
     return best
