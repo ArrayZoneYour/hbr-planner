@@ -101,6 +101,11 @@ def parser():
                 action="store_true",
                 help="冲分。达到目标后继续搜索，在有限候选中比较最低模拟分",
             )
+            q.add_argument("--strategy", choices=("auto", "general"), default="auto",
+                           help="默认优先兼容旧提案。general 只用通用模拟")
+            q.add_argument("--element", choices=("Fire", "Ice", "Thunder", "Light", "Dark"),
+                           help="通用模拟指定主战属性，搭配 --mixed 时指定攻击方向")
+            q.add_argument("--mixed", action="store_true", help="只搜混编，不启用超越")
             q.add_argument("--width", type=int, default=36, help="蓄力阶段每轮保留的候选数，1–256")
         else:
             q.add_argument("proposal", type=Path)

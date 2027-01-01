@@ -104,13 +104,13 @@ def check_attack_up(skill, tag, element):
         raise ValueError("攻击增益的属性、目标、叠加或持续条件变化")
 
 
-def enemy_actions(raw):
-    """The supported prefix must stay on the deterministic shielded pattern."""
+def enemy_actions(raw, layer="dp"):
+    """The supported prefix must stay on the deterministic pattern for this layer."""
     if raw["base_param"]["break_down_turn"] != 0:
         raise ValueError("未覆盖该敌人的破盾倒地规则")
     table = {s["id"]: s for s in raw["skills"]}
     turns = []
-    for step in raw["pattern"]["dp"]["p"]:
+    for step in raw["pattern"][layer]["p"]:
         if (
             step["condition"]
             or step["is_preemptive"]

@@ -24,6 +24,7 @@ TASKS = (
     "demo", "other",
 )
 CORE = """
+abilities.py battle.py battle_report.py combat.py combat_effects.py combat_party.py general_ex.py tactics.py
 __init__.py __main__.py accessory_options.py account.py axis.css axis.js catalog.py cost.py
 ex.py ex_candidates.py ex_damage.py ex_flow.py ex_gear.py ex_report.py ex_roles.py
 ex_search.py ex_turns.py feedback.py fetch.py files.py level_growth.py loadout.py
@@ -64,6 +65,9 @@ def add_commands(sub):
     q.add_argument("--mode", choices=("normal", "ex"))
     q.add_argument("--rule", help="一个规则字母或 none")
     q.add_argument("--no-break", action="store_true", default=None)
+    q.add_argument("--strategy", choices=("auto","general"))
+    q.add_argument("--element", choices=("Fire","Ice","Thunder","Light","Dark"))
+    q.add_argument("--mixed", action="store_true", default=None)
     mode = q.add_mutually_exclusive_group()
     mode.add_argument("--optimize", action="store_true")
     mode.add_argument("--teams-only", action="store_true")
@@ -76,7 +80,13 @@ def add_commands(sub):
 
 def settings(values):
     """Filter both sender flags and untrusted reports. No original command line."""
-    keys(values, "client task optimize teams_only", "at mode rule no_break " + " ".join(BOUNDS))
+    keys(values, "client task optimize teams_only", "at mode rule no_break strategy element mixed " + " ".join(BOUNDS))
+    if "strategy" in values and values["strategy"] not in ("auto","general"):
+        raise ValueError("请核对战斗策略")
+    if "element" in values and values["element"] not in ("Fire","Ice","Thunder","Light","Dark"):
+        raise ValueError("请核对攻击属性")
+    if "mixed" in values and type(values["mixed"]) is not bool:
+        raise ValueError("混编标记应为布尔值")
     if values["client"] not in CLIENTS or values["task"] not in TASKS:
         raise ValueError("入口或操作未知")
     if not all(type(values[k]) is bool for k in ("optimize", "teams_only")) or (
@@ -200,8 +210,8 @@ def bundle(report, raw):
 def feedback(args):
     if args.include_account and (not args.account or not args.data):
         raise ValueError("附存档时请指定实际使用的 --account 和 --data")
-    fields = ["client", "task", "optimize", "teams_only", "at", "mode", "rule", "no_break", *BOUNDS]
-    context = settings({k: getattr(args, k) for k in fields if getattr(args, k) is not None})
+    fields = ["client", "task", "optimize", "teams_only", "at", "mode", "rule", "no_break", "strategy", "element", "mixed", *BOUNDS]
+    context = settings({k: getattr(args, k) for k in fields if getattr(args, k, None) is not None})
     hashes = data_version(args.data, args.account)
     state, raw = inventory(args.account, args.data, hashes)
     os_name = sys.platform if sys.platform in ("darwin", "linux", "win32") else "other"

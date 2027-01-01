@@ -114,7 +114,7 @@ def owned_common(style_id, owned, *, styles):
                 ):
                     flat[TYPES[n["type"]]] += n["value"][0]
         for step in s["limit_break"]["bonus_per_level"]:
-            if step["step"] > record["breakthrough"]:
+            if record.get("breakthrough") is None or step["step"] > record["breakthrough"]:
                 continue
             for n in step["bonus"]:
                 if n.get("type") == "ParamAllOtherCard" and sid != style_id:

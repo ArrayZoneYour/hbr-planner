@@ -15,7 +15,7 @@ python -m hbr feedback --client plugin --task solve-ex --data local/jp --account
 打开 `local/report/issue.md`，在开头写清复现步骤、期望结果和实际结果。检查全文后贴进 [新 Issue](https://github.com/ArrayZoneYour/hbr-planner/issues/new?template=problem.md)。这里不自动上报，也不需要把账号 JSON 粘进网页。
 
 - `--client` 可填 `cli`、`plugin`、`browser` 或 `other`。插件请另写名称与版本。确认它实际使用哪个 Python 项目、资料和库存。若插件选错了文件，换一份存档生成反馈无法复现原问题。
-- `--task` 写原操作，例如 `workbench`、`check-account`、`solve-ex`、`verify-ex` 或 `check`。核分时可以带上 `--mode`、`--turn`、`--damage` 或 `--no-break`。原来指定过 `--width`、`--optimize` 或 `--teams-only` 也请保留。退出码按实际填。没运行命令时可以省略。
+- `--task` 写原操作，例如 `workbench`、`check-account`、`solve-ex`、`verify-ex` 或 `check`。核分时可以带上 `--mode`、`--turn`、`--damage` 或 `--no-break`。原来指定过 `--strategy`、`--element`、`--mixed`、`--width`、`--optimize` 或 `--teams-only` 也请保留。退出码按实际填。没运行命令时可以省略。
 - 实战不一致请写**第一个不同的回合和行动**，包括自然、追加或第几动 OD，角色、技能、预计值、游戏显示值。遇到技能无法使用，写上前一次使用的时点，以及这次的 SP、冷却和剩余次数。
 - 还没成功导出存档，可只运行 `python -m hbr feedback --task workbench --client browser --out local/report`。旧版没有 `feedback` 或 Python 启动失败时，直接填模板，写清原版本或下载日期。不要拿新版的摘要替代旧版。
 - 公开报告只保留固定参数、操作系统类别、Python 版本、工具和已知公共表的 SHA256 摘要、存档检查状态。参数来自填写，工具不会读取历史日志、检测插件版本或执行原任务。它不复制文件路径、存档、角色清单、账号摘要、错误原文、图片和聊天内容。补充现象时自行去掉真实姓名、路径和联系方式。

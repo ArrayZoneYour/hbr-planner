@@ -278,37 +278,54 @@ def check_selection(report, hashes):
 
 
 def run_ex(args, catalog, account, *, credit=""):
+    from . import general_ex
     out = Path(args.out)
     if out.exists():
         raise ValueError("请选择未使用的输出目录，保留原稿")
+    inputs = catalog, account, args.event, args.at, args.rule, args.target
     if args.cmd == "solve-ex":
         integer(args.width, "搜索宽度", 1, 256)
+        general = args.strategy == "general" or args.mixed or args.element
+        if args.teams_only and general:
+            raise ValueError("只选队时不能指定战斗策略、属性或混编")
         if args.teams_only and args.optimize:
             raise ValueError("只选队时不能同时指定模拟冲分")
         report = ex_candidates.propose(catalog, account, args.event, args.at, args.rule, args.target)
         if args.teams_only:
             return _teams(out, report, "")
-        # Dispatch only after selecting teams. The strict simulator must never
-        # evaluate other candidates with a different party's mechanics.
-        if not Problem.applicable(catalog, account, report):
-            return _teams(out, report, "本次没有适用的完整战斗模拟。")
-        try:
-            problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
-        except MissingSimulationTables as exc:
-            check_selection(report, catalog.hashes)
-            return dict(_teams(out, report, str(exc)), missing_tables=exc.files)
-        check_selection(report, problem.bind["tables"])
-        try:
-            proposal, output, search = problem.solve(
-                args.width, credit=credit, optimize=args.optimize
-            )
-        except NoRoute as exc:
-            return _teams(out, report, f"已支持的模拟路线未完成。{exc} ")
+        models = []
+        if not general and Problem.applicable(catalog, account, report):
+            models.append((Problem, {}))
+        if general_ex.possible(report):
+            models.append((general_ex.General, dict(element=args.element, mixed=args.mixed)))
+        reasons = []
+        for model, options in models:
+            try:
+                problem = model(*inputs)
+                check_selection(report, problem.bind["tables"])
+                proposal, output, search = problem.solve(
+                    args.width, credit=credit, optimize=args.optimize, **options
+                )
+                break
+            except MissingSimulationTables as exc:
+                check_selection(report, catalog.hashes)
+                return dict(_teams(out, report, str(exc)), missing_tables=exc.files)
+            except NoRoute as exc:
+                reasons.append(str(exc))
+        else:
+            return _teams(out, report, "本次没有适用的完整战斗模拟。" + " ".join(reasons))
         if args.optimize:
             search["objective"] = "maximize_minimum"
     else:
-        problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
+        facts = encounter(catalog.event(args.event), "ex", args.at)
+        require_simulation_tables(catalog.root, facts["battle"])
         proposal = load(args.proposal, limit=512 * 1024)
+        if not isinstance(proposal, dict) or not isinstance(proposal.get("format"), str):
+            raise ValueError("需要 EX 动作提案")
+        model = {FORMAT: Problem, general_ex.FORMAT: general_ex.General}.get(proposal["format"])
+        if model is None:
+            raise ValueError("需要 EX 动作提案，不能使用未排轴的选队候选")
+        problem = model(*inputs)
         output = problem.verify(proposal, credit=credit)
         search = None
     ledger, result, page = output
@@ -330,5 +347,7 @@ def run_ex(args, catalog, account, *, credit=""):
         **extra,
         page=str(out / "axis.html"),
         proposal=str(out / "proposal.json"),
-        note="养成要求和装备见配队页。模拟分不等于游戏结算分。",
+        note=("本次中档模拟未击杀。轴只供复盘，不能作为通关方案。"
+              if result["summary"].get("killed") is False
+              else "养成要求和装备见配队页。模拟分不等于游戏结算分。"),
     )

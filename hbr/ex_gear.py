@@ -175,6 +175,9 @@ class Armory:
 
     def naked(self, sid):
         if sid not in self.stats:
+            cid = self.cat.styles[sid]["chara_label"]
+            if cid not in self.characters or cid not in self.account.get("characters", {}):
+                raise ValueError("请核对角色资料与等级")
             self.stats[sid] = estimate(
                 sid, self.account, self.cat.styles, self.characters, all_nodes=True
             )["panel"]

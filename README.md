@@ -90,7 +90,9 @@ python -m hbr solve-ex --teams-only --data local/jp --account local/my-account.j
 
 打开 `local/choices/teams.txt` 看队伍。让 AI 读同目录的 `candidates.json`，按实际库存比较技能来源、回合与所需伤害，排好后用 [check](docs/plan.md) 查逐动资源。
 
-去掉 `--teams-only` 并换新输出目录，会在选队之后尝试完整战斗模拟。目前能自动结算的打法是山胁「超级大爆炸」配合暗超越。只有生成 `proposal.json` 的方案才能用 `verify-ex` 复算。其他组合需要继续排轴和验伤，不能从没生成动作提案推断账号无法达标。
+去掉 `--teams-only` 并换新输出目录，就会尝试模拟整场 EX。想按自己的库存[另排一队](docs/ex.md#general)，可加 `--strategy general`。例如 `--element Thunder` 试雷队，`--mixed` 试混编。没有相应超越角色时也能尝试。原有的动作提案仍可复算。
+
+只有拿到 `proposal.json` 时才运行 `verify-ex`。未击杀的轴只供复盘，击杀后还要检查各档分数是否过线。没有找到可复算的轴时，保留初选队伍继续研究。
 
 想比较两套库存或继续冲分，给 `solve-ex` 加 `--optimize`，保持目标分、挑战和时间一致。它用同一组规则比较各方案的最低模拟分，耗时会增加。详见[如何对比两份库存](docs/ex.md#optimize)。
 

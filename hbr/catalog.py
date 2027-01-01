@@ -4,7 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .account import review_account
-from .files import digest, label, load, pretty, write
+from .files import decode, digest, label, pretty, write
 from .score import encounter, find_event
 
 
@@ -48,6 +48,7 @@ class Catalog:
     def __init__(self, path):
         self.root = Path(path)
         self.hashes = {}
+        self.absent = set()
         self.styles = indexed(self.read("styles"))
         skills = self.read("skills")
         direct = indexed(skills)
@@ -60,15 +61,31 @@ class Catalog:
                 if direct.get(skill["label"], {}).get("id") != skill["id"]:
                     raise ValueError(f"{sid} 引用的技能与主表不符")
 
-    def read(self, key, optional=False):
+    def _bytes(self, key, optional=False):
         path = self.root / (label(key) + ".json")
-        if optional and not path.exists():
+        if optional and not path.exists() and not path.is_symlink():
             return None
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"缺少本机表 {path.name}，需要普通 JSON 文件")
-        data = load(path)
-        self.hashes[key] = digest(path.read_bytes())
+        if path.stat().st_size > 48 * 1024**2:
+            raise ValueError(f"文件过大 {path.name}")
+        return path.read_bytes()
+
+    def read(self, key, optional=False):
+        raw = self._bytes(key, optional)
+        if raw is None:
+            self.absent.add(key)
+            return None
+        data = decode(raw)
+        self.hashes[key] = digest(raw)
         return data
+
+    def check_snapshot(self, expected):
+        """A long search must not silently publish a mixture of two table versions."""
+        if (self.hashes != expected or
+                any(self._bytes(k, optional=True) is not None for k in self.absent) or
+                any(digest(self._bytes(k)) != sha for k, sha in expected.items())):
+            raise ValueError("排轴期间资料发生变化，请用同一份资料重算")
 
     def title(self, group, row):
         return self.zh.get(group, {}).get("name", {}).get(row["label"]) or row["name"]

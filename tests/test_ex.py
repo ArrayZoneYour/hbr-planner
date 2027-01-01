@@ -711,7 +711,7 @@ class Timing(unittest.TestCase):
             moves=[(actor, tag, None, 0)],
             morale={actor: 10},
         )
-        with patch.object(self.combat, "hit", side_effect=hit), patch("hbr.ex_damage.calculator"):
+        with patch.object(self.combat, "hit", side_effect=hit), patch("hbr.combat.calculator"):
             self.combat.run([row])
         return trace
 

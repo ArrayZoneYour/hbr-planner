@@ -121,7 +121,7 @@ def _enemy(row, form, turn, locks, dp):
             locks[actor, kind] = max(end, locks.get((actor, kind), 0))
 
 
-def replay(plan, account, catalog=None):
+def replay(plan, account, catalog=None, *, commands=(), last_actor=None):
     keys(
         plan,
         "title edition mode at rule members initial_od rows assumptions",
@@ -306,7 +306,9 @@ def replay(plan, account, catalog=None):
                 queue.append((a, key, skill, cmd, hits))
             # All six selections use the same SP snapshot. Apply each payment
             # and refund in execution order so the SP cap matters between skills.
+            paid = set()
             for a, key, skill, cmd, hits in sorted(queue, key=lambda q: q[2].get("hits", 0) > 0):
+                paid.add(a)
                 if skill["cost"] == "all":
                     costs[a] = sp[a]
                 sp[a] -= costs[a]
@@ -320,7 +322,7 @@ def replay(plan, account, catalog=None):
                     + status_points * int(skill.get("effect", False))
                 )
                 if exceed is not None:
-                    exceed = min(100, exceed + (1 if key == "normal" else 4))
+                    exceed = min(100, exceed + (1 if key == "normal" or key in commands else 4))
                     if exceed == 100 and not once:
                         delta += 10000
                         once = True
@@ -337,6 +339,14 @@ def replay(plan, account, catalog=None):
                         pending.update((a, cmd.get("target")))
                     else:
                         pending.add(a)
+                if last_actor == a and n == len(plan["rows"]):
+                    # The lethal cast is known only to the combat simulator.
+                    # No later cast, refund or enemy turn is actually executed.
+                    costs = {x: fee for x, fee in costs.items() if x in paid}
+                    ep_costs = {x: fee for x, fee in ep_costs.items() if x in paid}
+                    selected_ct = {k: ct for k, ct in selected_ct.items() if k[0] in paid}
+                    pending.clear()
+                    break
                 if "refund" in skill:
                     refund = skill["refund"]
                     group = {
