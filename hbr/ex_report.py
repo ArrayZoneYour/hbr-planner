@@ -228,6 +228,25 @@ def skill_source(c, armory, build, key):
     return ""
 
 
+def training_hint(raw, *, command=False, early=False):
+    """Return presentation metadata only. A ceiling is not the player's skill level."""
+    if command:
+        return {"source": "替代普攻 · 固定指令"}
+    top = raw["max_level"]
+    if top > 1 and grows(raw):
+        return {"level": max(1, top - int(early))}
+    return {}
+
+
+def grows(row):
+    for part in row.get("parts", ()):
+        if any(part.get("growth") or ()):
+            return True
+        if any(isinstance(sub, dict) and grows(sub) for sub in part.get("strval") or ()):
+            return True
+    return False
+
+
 def build_page(c, flow, plan, ledger, analysis, *, armory, credit=""):
     display = guide(plan, ledger, c, armory=armory)
     summary = analysis["summary"]
@@ -241,7 +260,7 @@ def build_page(c, flow, plan, ledger, analysis, *, armory, credit=""):
         f"模拟 {peaks[0]/10000:.2f}–{peaks[1]/10000:.2f} 万分。点回合看 SP、OD 和敌方行动。"
     )
     display["setup"] = (
-        "属性切暗。技能按首次使用排列，列基础消耗与建议等级。"
+        "属性切暗。技能按首次使用排列，列基础消耗与建议训练等级，指挥官的格数含固定指令。"
         "宝珠未注明时按满训，未填潜能不计。"
     )
     for m, (j, b) in zip(display["members"], flow.kits.items(), strict=True):
@@ -256,9 +275,13 @@ def build_page(c, flow, plan, ledger, analysis, *, armory, credit=""):
         for key, skill in (m["skills"] | m["passives"]).items():
             skill["source"] = skill_source(c, armory, b, key)
         for key, skill in m["skills"].items():
-            level = c.skills[key]["max_level"]
-            if level > 1:
-                skill["level"] = max(1, level - int(key == flow.skills["recruit"]["blast"]["label"]))
+            skill.update(
+                training_hint(
+                    c.skills[key],
+                    command=key == flow.skills["tempo"]["order"]["label"],
+                    early=key == flow.skills["recruit"]["blast"]["label"],
+                )
+            )
         m["gear"] = equipment_view(c, armory.items, b.refs, samples=armory.samples)
         m["stats"] = {"DP": b.initial_dp, **{STAT_NAMES[k]: b.panel[k] for k in SIX}}
     display["score"] = [

@@ -11,7 +11,7 @@ from hbr.ex import FORMAT, Problem
 from hbr.ex_damage import Combat, Target, decay, Scenario
 from hbr.ex_flow import Flow, Threat, bind_attack, check_attack_up, enemy_actions
 from hbr.ex_gear import Armory, effects
-from hbr.ex_report import skill_source
+from hbr.ex_report import skill_source, training_hint
 from hbr.ex_roles import JOBS
 from hbr.ex_search import advance, find, scenario_grid
 from hbr.ex_turns import Move, decode_move, simulate
@@ -19,6 +19,19 @@ from hbr.panel import STATS, estimate, zero
 
 
 class LoadoutView(unittest.TestCase):
+    def test_innate_command_has_no_training_level(self):
+        fixed = dict(max_level=10, sp_cost=0, parts=[dict(growth=[0, 0])])
+        self.assertEqual(training_hint(fixed, command=True), {"source": "替代普攻 · 固定指令"})
+        self.assertEqual(training_hint(fixed), {})
+        variable = dict(fixed, parts=[dict(growth=[0, 0.01])])
+        self.assertEqual(training_hint(variable), {"level": 10})
+        self.assertEqual(training_hint(variable, early=True), {"level": 9})
+        self.assertEqual(training_hint(variable, command=True), {"source": "替代普攻 · 固定指令"})
+        nested = dict(fixed, parts=[dict(strval=[-1, variable])])
+        self.assertEqual(training_hint(nested), {"level": 10})
+        self.assertEqual(training_hint(dict(nested, max_level=1)), {})
+
+
     def test_equipped_and_learned_orbs_are_distinct(self):
         source = Obj(
             origins={"learn": ["OrbA"], "gear": ["OrbB"], "unknown": ["OrbC"]},
