@@ -68,6 +68,145 @@ def table_head(character_header, by_seat):
     )
 
 
+# Fixed slot glyphs and headings. No user-provided IDs become CSS or SVG.
+KIT_ROWS = {
+    "support": ("支援", "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 20a7 6 0 0 1 14 0m3-13v6m-3-3h6"),
+    "skills": ("主动技能", "M11 2 4 14h7l-1 8 10-13h-8l2-7Z"),
+    "passives": ("被动技能", "M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 11l3 3 5-5"),
+    "booster": ("增幅器", "M12 2 3 7v10l9 5 9-5V7ZM7 13l5-5 5 5m-8 3 3-3 3 3"),
+    "chip": ("芯片", "M5 5h14v14H5ZM9 9h6v6H9ZM9 2v3m6 0V2M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"),
+    "ring": ("戒指", "M8 9a7 7 0 1 0 8 0M7 5l2-2h6l2 2-5 6ZM7 5h10"),
+    "earring": ("耳环", "M7 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 0v4l-4 6 4 5 4-5-4-6M17 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 0v4l-4 6 4 5 4-5-4-6"),
+    "necklace": ("项链", "M3 3q1 12 9 12t9-12M12 14l-3 4 3 4 3-4Z"),
+    "bracelet": ("手环", "M2 10a10 6 0 1 0 20 0 10 6 0 1 0-20 0ZM2 10v4a10 6 0 0 0 20 0v-4M9 16v3m6-3v3"),
+    "soul": ("专属魂", "M12 2C11 9 4 9 5 16a7.2 7.2 0 0 0 14-2q0-4-3-7l-1 4ZM12 13q-6 8 0 9 6-1 0-9Z"),
+    "orb": ("宝玉", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM7 12q0-5 5-5"),
+    "charm": ("吊饰", "M12 2 5 11l7 8 7-8ZM5 11h14m-7-9v17m-3-2-1 4m7-4 1 4"),
+    "other": ("装备", "M3 5h18v14H3ZM8 5V3h8v2M3 11h18m-9-2v4"),
+    "stats": ("入场参考", "M3 21h18M5 17v-5m7 5V4m7 13V8"),
+    "note": ("补充", "M5 3h14v18H5ZM9 8h6m-6 4h6m-6 4h4"),
+}
+
+
+def kit_label(key):
+    label, path = KIT_ROWS[key]
+    return (
+        f'<span class="slot-label"><svg viewBox="0 0 24 24" aria-hidden="true">'
+        f'<path d="{path}"/></svg>{label}</span>'
+    )
+
+
+def source_hint(spell):
+    text = spell.get("source")
+    return f'<span class="origin">{escape(text)}</span>' if text else ""
+
+
+def spell_list(member):
+    rows = []
+    for sk in member["skills"].values():
+        kind = sk["kind"] if sk["kind"] in KINDS else "ordinary"
+        lv = f'<small>Lv.{escape(str(sk["level"]))}</small>' if "level" in sk else ""
+        rows.append(
+            f'<div class="spell {kind}"><span>{escape(sk["name"])}{lv}{source_hint(sk)}</span>'
+            f'<em>{escape(sk["price"])}</em></div>'
+        )
+    return "".join(rows) or '<span class="no-item">普攻</span>'
+
+
+def gear_slot(key, items):
+    if key == "charm":
+        return '<div class="charms">' + "".join(
+            f'<span title="{escape(x["name"])}"><i>{escape(x["stat"])}</i>'
+            f'<span>{escape(x["name"])}</span><b>{("+" + escape(x["amount"])) if x["amount"] else "?"}</b></span>'
+            for x in items
+        ) + "</div>"
+    cells = []
+    for item in items:
+        count = f'<em>×{item["count"]}</em>' if key == "chip" or item["count"] > 1 else ""
+        lines = []
+        for field, label in (("base", "基础"), ("extra", "附加")):
+            if item[field]:
+                values = "".join(f"<span>{escape(v)}</span>" for v in item[field])
+                lines.append(f'<span class="roll {field}"><i>{label}</i>{values}</span>')
+        cells.append(f'<div class="piece"><b>{escape(item["name"])}{count}</b>{"".join(lines)}</div>')
+    return "".join(cells)
+
+
+def kit_fields(m, photo):
+    info = {}
+    if s := m.get("support"):
+        info["support"] = (
+            f'<div class="partner">{photo}<div><b>{escape(s["name"])}</b>'
+            f'<em>{escape(str(s["lb"]))} 突</em><small>{escape(s["style"])}</small></div></div>'
+        )
+    elif photo:
+        info["support"] = photo
+    info["skills"] = spell_list(m)
+    if m["passives"]:
+        info["passives"] = "".join(
+            f'<span class="passive">{escape(p["name"])}{source_hint(p)}</span>'
+            for p in m["passives"].values()
+        )
+    for key, items in m["gear"].items():
+        info[key] = gear_slot(key, items)
+    info["stats"] = "".join(
+        f'<span>{escape(k)} <b>{escape(str(v))}</b></span>' for k, v in m["stats"].items()
+    )
+    if m["note"]:
+        info["note"] = escape(m["note"])
+    return info
+
+
+def loadout(members, icons, icon, start):
+    order = {m["name"]: m for m in members}
+    lineup = [order[name] for name in start] if start else members
+    fields = [
+        kit_fields(m, icon(m, "support_id", m.get("support_label", "支援"))) for m in lineup
+    ]
+    keys = [k for k in KIT_ROWS if any(k in data for data in fields)]
+    labels = "".join(
+        f'<div class="slot-title" style="grid-row:{i}">{kit_label(key)}</div>'
+        for i, key in enumerate(keys, 2)
+    )
+    title = "开场站位" if start else "主战"
+    result = [
+        '<div class="kit"><div class="slot-index" aria-hidden="true">'
+        f'<div class="kit-corner">{title}</div>{labels}</div>'
+    ]
+    for idx, (m, data) in enumerate(zip(lineup, fields, strict=True)):
+        name = escape(m["name"])
+        style = escape(m.get("main_style", m["style"]))
+        pos = POSITIONS[idx] if start else str(idx + 1)
+        lb = f'<em>{escape(str(m["lb"]))} 突</em>' if "lb" in m else ""
+        capacity = ""
+        if "capacity" in m:
+            used = len(m["skills"]) + len(m["passives"])
+            capacity = f'<span class="capacity">技能格 {used}/{escape(str(m["capacity"]))}</span>'
+        group = "vanguard" if idx < 3 else "rear"
+        result.append(
+            f'<div class="combatant {group}" style="--who:{idx + 2}">'
+            f'<button type="button" class="pick" aria-pressed="false">'
+            f'<span class="place">{pos}</span><span class="identity">{icons[m["name"]]}'
+            f'<span><b>{name}</b>{lb}<small>{style}</small></span></span></button>'
+            f'<div class="loadout"><div class="moveset">'
+            f'<div class="load-name"><b>{name}</b>{lb}<span>{style}</span>{capacity}</div>'
+        )
+        for side in (True, False):
+            if not side:
+                result.append('</div><div class="equipment">')
+            for i, key in enumerate(keys, 2):
+                if (key in ("support", "skills", "passives", "stats", "note")) != side:
+                    continue
+                cell = data.get(key, '<span class="no-item" aria-label="未指定">—</span>')
+                result.append(
+                    f'<div class="kit-row slot-{key}" style="--line:{i}" role="group" '
+                    f'aria-label="{KIT_ROWS[key][0]}">{kit_label(key)}'
+                    f'<div class="slot-data">{cell}</div></div>'
+                )
+        result.append("</div></div></div>")
+    return "".join(result) + "</div>"
+
+
 def render(guide, catalog=None, *, credit=""):
     members = guide["members"]
     names = [m["name"] for m in members]
@@ -83,11 +222,6 @@ def render(guide, catalog=None, *, credit=""):
     header = "".join(
         f'<th scope="col"><div class="who">{icons[m["name"]]}<div><b>{escape(m["name"])}</b>'
         f"<small>{escape(m['style'])}</small></div></div></th>"
-        for m in members
-    )
-    roster = "".join(
-        f"<div>{icons[m['name']]}<div><b>{escape(m['name'])}　{escape(m['style'])}</b>"
-        f"<p>{icon(m, 'support_id', m.get('support_label', '支援'))}{escape(m['kit'])}</p></div></div>"
         for m in members
     )
     by_seat = any("formation" in row for stage in guide["stages"] for row in stage["rows"])
@@ -166,6 +300,8 @@ def render(guide, catalog=None, *, credit=""):
     score = "".join(
         f"<h3>{escape(title)}</h3><p>{escape(detail)}</p>" for title, detail in guide["score"]
     )
+    first = next((row for stage in guide["stages"] for row in stage["rows"]), {})
+    roster = loadout(members, icons, icon, first.get("formation"))
     menu = '<a href="#axis">行动总览</a>'
     css = (HERE / "axis.css").read_text(encoding="utf-8")
     js = (HERE / "axis.js").read_text(encoding="utf-8")
@@ -198,6 +334,11 @@ def render(guide, catalog=None, *, credit=""):
 <section id="axis" class="sheet {mode}{" has-formation" if by_seat else ""}"><div class="axis-title"><div><h2>{e["team"]}</h2><p>{e["opening"]}</p></div><div class="axis-options">{switch}<div class="key"><span class="k1">辅助</span><span class="k2">削弱</span><span class="k3">攻击</span><span class="k4">主炮</span></div></div></div>
 <div class="replayline"><b>{e["status"]}</b><span>{e["cue"]}</span><a href="#roster">完整配装 ↗</a></div>
 <div class="frame"><table class="axis"><caption class="sr">每次行动的角色、站位、技能和目标</caption>{columns}<thead>{table_head(header, by_seat)}</thead>{"".join(rows)}</table></div><div class="axisfoot">点回合名可展开操作提示。</div></section>
-<section class="below" id="roster" hidden><h2>配队与技能</h2><p class="setup">{e["setup"]}</p><div class="kit">{roster}</div><p><a href="#axis">回到行动总览 ↑</a></p></section>
+<section class="below" id="roster" hidden>
+<div class="kit-toolbar"><h2>配队与技能</h2><span class="kit-hint">点角色查看单人配装</span>
+<div class="kit-mode axis-mode" role="group" aria-label="配队查看方式" hidden>
+<button type="button" data-kit="all" aria-pressed="true">全队对照</button>
+<button type="button" data-kit="one" aria-pressed="false">单人配装</button></div></div>
+<p class="kit-intro">{e["setup"]}</p>{roster}<p><a href="#axis">回到行动总览 ↑</a></p></section>
 <section class="below" id="score" hidden><h2>分数线</h2>{score}<p><a href="#axis">回到行动总览 ↑</a></p></section>
 </main><script>{js}</script></body></html>"""

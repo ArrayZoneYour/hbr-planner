@@ -79,7 +79,7 @@ class Problem:
         rows = simulate(flow, moves)
         plan, ledger = resource_check(self.c, self.a, flow, self.edition, self.target, rows)
         result = measure(flow, rows, self.target)
-        html = build_page(self.c, flow, plan, ledger, result, credit=credit)
+        html = build_page(self.c, flow, plan, ledger, result, armory=self.arm, credit=credit)
         summary = result["summary"]
         summary.update(
             edition=self.edition, rule=self.rule, turn=rows[-1]["turn"], windows=len(rows)

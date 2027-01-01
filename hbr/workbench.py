@@ -41,6 +41,8 @@ def tables(data):
                 key: subset(raw.get(key, {}), "name")
                 for key in ("card", "skill", "booster", "chip", "accessory")
             }
+            selected[name]["seraphbooster"] = subset(raw.get("seraphbooster", {}), "boostername")
+            selected[name]["seraphsphere"] = subset(raw.get("seraphsphere", {}), "spherename")
             selected[name]["character"] = subset(
                 raw.get("character", {}), "lastname middlename firstname"
             )

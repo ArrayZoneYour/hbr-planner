@@ -50,3 +50,48 @@ if (switcher) {
     });
   }
 }
+
+// Use the same six sets of values for the comparison and the character view.
+const kit = document.querySelector('#roster .kit');
+const selectors = Array.from(kit.querySelectorAll('.pick'));
+const kitMode = document.querySelector('.kit-mode');
+const smallKit = matchMedia('(max-width: 1080px)');
+let picked = 0;
+let focusKit = false;
+function showLoadout() {
+  const one = focusKit || smallKit.matches;
+  kitMode.hidden = smallKit.matches;
+  kit.classList.toggle('single', one);
+  for (const button of kitMode.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(one === (button.dataset.kit === 'one')));
+  }
+  selectors.forEach((button, index) => {
+    const on = one && picked === index;
+    button.setAttribute('aria-pressed', String(on));
+    button.closest('.combatant').classList.toggle('selected', on);
+  });
+}
+function setLayout(one, index) {
+  const top = kit.getBoundingClientRect().top;
+  focusKit = one;
+  picked = index;
+  showLoadout();
+  if (top < 0) document.querySelector('.kit-toolbar').scrollIntoView({block:'start'});
+}
+selectors.forEach((button, index) => {
+  button.addEventListener('click', () => setLayout(true, index));
+  button.addEventListener('keydown', event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const n = selectors.length;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? n - 1 :
+      (index + (event.key === 'ArrowLeft' ? -1 : 1) + n) % n;
+    setLayout(true, next);
+    selectors[next].focus({preventScroll:true});
+  });
+});
+for (const button of kitMode.querySelectorAll('button')) {
+  button.addEventListener('click', () => setLayout(button.dataset.kit === 'one', picked));
+}
+smallKit.addEventListener('change', showLoadout);
+showLoadout();

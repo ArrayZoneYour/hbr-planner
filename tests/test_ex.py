@@ -11,10 +11,36 @@ from hbr.ex import FORMAT, Problem
 from hbr.ex_damage import Combat, Target, decay, Scenario
 from hbr.ex_flow import Flow, Threat, bind_attack, check_attack_up, enemy_actions
 from hbr.ex_gear import Armory, effects
+from hbr.ex_report import skill_source
 from hbr.ex_roles import JOBS
 from hbr.ex_search import advance, find, scenario_grid
 from hbr.ex_turns import Move, decode_move, simulate
 from hbr.panel import STATS, estimate, zero
+
+
+class LoadoutView(unittest.TestCase):
+    def test_equipped_and_learned_orbs_are_distinct(self):
+        source = Obj(
+            origins={"learn": ["OrbA"], "gear": ["OrbB"], "unknown": ["OrbC"]},
+            items={"OrbA": {"name": "守护"}, "OrbB": {"name": "奋起"}},
+            account={"orb_activation": {"person|OrbA": True}, "styles": {"own": {"owned": True}}},
+        )
+        catalog = Obj(
+            title=lambda group, item: item["name"],
+            owners={"hand": ["main"], "known": ["own"], "maybe": ["own", "other"]},
+            styles={"own": {"chara_label": "person"}},
+            style=lambda row: {"style": "另一个风格"},
+        )
+        build = Obj(profile=Obj(style="main", card={"chara_label": "person"}), loadout=["OrbB"])
+        def origin(key):
+            return skill_source(catalog, source, build, key)
+        self.assertEqual(origin("learn"), "已习得 · 守护")
+        self.assertEqual(origin("gear"), "装备 奋起")
+        self.assertEqual(origin("unknown"), "")
+        self.assertEqual(origin("hand"), "本风格")
+        self.assertEqual(origin("known"), "来自 另一个风格")
+        self.assertEqual(origin("maybe"), "")
+        self.assertEqual(origin("personMasterlyPassive"), "大师技能")
 
 
 class ScoreSearch(unittest.TestCase):

@@ -123,6 +123,16 @@ class LocalIcons(unittest.TestCase):
         (self.icons / SECOND).unlink()
         self.assertEqual(render(layout, catalog), old)
 
+    def test_roster_portrait_dimensions_share_one_size(self):
+        sheet = (EXAMPLES.parent / "hbr" / "axis.css").read_text(encoding="utf-8")
+        self.assertIn("width:var(--portrait);height:var(--portrait)", sheet)
+        for rule in sheet.split("}"):
+            head, _, body = rule.rpartition("{")
+            if head.strip().endswith((".identity img", ".partner img")):
+                self.assertIn("--portrait:", body)
+                self.assertNotIn("width:", body)
+                self.assertNotIn("height:", body)
+
     def test_private_editor(self):
         write(self.project / "index.html", (EXAMPLES.parent / "index.html").read_bytes())
         text = "</script><script>bad()</script>"

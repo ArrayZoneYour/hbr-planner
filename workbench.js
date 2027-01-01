@@ -259,7 +259,13 @@ function inventory(t,save=account){
       const kind=slot||v.label.split(".")[1]?.match(/^(Ring|Earring|Necklace|Bracelet|C?Orb|Soul|Charm)/)?.[0].toLowerCase();
       const group=kind==="corb"?"orb":kind;
       if(!group||!Object.hasOwn(groups,group))continue;
-      const name=t.zhTW?.[({boosters:"booster",chips:"chip",accessories:"accessory"})[file]]?.name?.[v.label]||v.name;
+      const [groupKey,nameKey]={
+        boosters:["seraphbooster","boostername"],
+        chips:["seraphsphere","spherename"],
+        accessories:["accessory","name"]
+      }[file];
+      const oldKey=({boosters:"booster",chips:"chip",accessories:"accessory"})[file];
+      const name=t.zhTW?.[groupKey]?.[nameKey]?.[v.label]||t.zhTW?.[oldKey]?.name?.[v.label]||v.name;
       function add(id,title){
         rows.push({group,id,name:title,search:[id,title,v.name].join(" ").toLowerCase()});
       }

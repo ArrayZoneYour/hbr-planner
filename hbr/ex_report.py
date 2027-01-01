@@ -8,7 +8,9 @@ from .ex_roles import JOBS
 from .ex_search import scenario_grid
 from .render import render
 from .replay import replay
-from .view import guide
+from .loadout import slots
+from .panel import SIX
+from .view import STAT_NAMES, equipment_view, guide
 
 
 def skill_spec(c, flow, j, tag):
@@ -200,8 +202,34 @@ def measure(flow, history, target):
     return dict(summary=summary, scenarios=trials, nominal=mid, lowest=floor_run, sensitivity=tests)
 
 
-def build_page(c, flow, plan, ledger, analysis, *, credit=""):
-    display = guide(plan, ledger, c)
+def skill_source(c, armory, build, key):
+    """Label only confirmed sources of a selected skill, never other wishlist items."""
+    style = build.profile.style
+    char = build.profile.card["chara_label"]
+    if key in armory.origins:
+        sources = armory.origins[key]
+        equipped = [i for i in sources if i in build.loadout]
+        learned = armory.account.get("orb_activation", {})
+        owned = [i for i in sources if learned.get(char + "|" + i) is True]
+        choices = equipped or owned
+        if len(choices) != 1:
+            return ""
+        name = c.title("accessory", armory.items[choices[0]])
+        return ("装备 " if equipped else "已习得 · ") + name
+    if key.startswith(char + "Masterly"):
+        return "大师技能"
+    if style in c.owners.get(key, []):
+        return "本风格"
+    if len(c.owners.get(key, [])) == 1:
+        source = c.owners[key][0]
+        if (c.styles[source]["chara_label"] == char
+                and armory.account["styles"].get(source, {}).get("owned")):
+            return "来自 " + c.style(source)["style"]
+    return ""
+
+
+def build_page(c, flow, plan, ledger, analysis, *, armory, credit=""):
+    display = guide(plan, ledger, c, armory=armory)
     summary = analysis["summary"]
     windows = analysis["nominal"]["windows"]
     labels = {j: plan["members"][j]["name"] for j in JOBS}
@@ -213,26 +241,26 @@ def build_page(c, flow, plan, ledger, analysis, *, credit=""):
         f"模拟 {peaks[0]/10000:.2f}–{peaks[1]/10000:.2f} 万分。点回合看 SP、OD 和敌方行动。"
     )
     display["setup"] = (
-        "属性切换选暗。对应宝珠按满训准备，戒指先列基础值再列附加词条。技能等级为准备建议，未填潜能不计。"
+        "属性切暗。技能按首次使用排列，列基础消耗与建议等级。"
+        "宝珠未注明时按满训，未填潜能不计。"
     )
     for m, (j, b) in zip(display["members"], flow.kits.items(), strict=True):
         support = c.style(b.sub)
         m["support_id"] = b.sub
         m["support_label"] = f'支援 {support["name"]}「{support["style"]}」'
-        spec = plan["members"][j]
-        lines = []
-        for key, x in spec["skills"].items():
+        m["support"] = dict(name=support["name"], style=support["style"], lb=b.support_lb)
+        m["capacity"] = slots(armory.account, b.profile.card)
+        m["lb"] = b.profile.lb
+        m["main_style"] = m["style"]
+        m["style"] += f" · {b.profile.lb} 突"
+        for key, skill in (m["skills"] | m["passives"]).items():
+            skill["source"] = skill_source(c, armory, b, key)
+        for key, skill in m["skills"].items():
             level = c.skills[key]["max_level"]
-            recommended = max(1, level - int(key == flow.skills["recruit"]["blast"]["label"]))
-            lines.append(x["name"] + (f" Lv.{recommended}" if level > 1 else ""))
-        bar = "、".join(lines)
-        passive = "、".join(c.skill(k)["name"] for k in spec["passive"])
-        m["style"] = m["style"] + f" · {b.profile.lb} 突"
-        stats = b.panel
-        m["kit"] = (
-            f'支援 {support["name"]}「{support["style"]}」{b.support_lb} 突。技能 {bar}。被动 {passive}。'
-            f'配装 {b.note}。入场参考 力 {stats["str"]}、巧 {stats["dex"]}、体 {stats["con"]}、精 {stats["spr"]}、DP {b.initial_dp}。'
-        )
+            if level > 1:
+                skill["level"] = max(1, level - int(key == flow.skills["recruit"]["blast"]["label"]))
+        m["gear"] = equipment_view(c, armory.items, b.refs, samples=armory.samples)
+        m["stats"] = {"DP": b.initial_dp, **{STAT_NAMES[k]: b.panel[k] for k in SIX}}
     display["score"] = [
         (
             f"模拟过线 {summary['passed']}/{summary['cases']} 组",

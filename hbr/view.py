@@ -1,5 +1,8 @@
 """Make the familiar seat-first HTML from a validated replay."""
 
+from collections import Counter
+
+from .panel import SIX, TYPES, charm_slot, item_slot
 from .render import render
 from .replay import NORMAL, PHASES
 
@@ -29,25 +32,102 @@ def action(command, member, people):
     return skill["kind"], skill["name"], target
 
 
-def guide(plan, report, catalog=None):
+STAT_NAMES = dict(
+    str="力", dex="巧", con="体", spr="精", wis="智", luk="运",
+    dp="DP", hp="HP", sp="SP", critical_rate="暴击率",
+)
+
+
+def item_view(catalog, item, entry, count, spec=None):
+    """Keep base rolls and equipped +slots separate, even for identically named items."""
+    slot = item_slot(item)
+    group, field = {
+        "booster": ("seraphbooster", "boostername"),
+        "chip": ("seraphsphere", "spherename"),
+    }.get(slot, ("accessory", "name"))
+    name = catalog.zh.get(group, {}).get(field, {}).get(item["label"])
+    if not name:
+        legacy = slot if slot in ("booster", "chip") else "accessory"
+        name = catalog.zh.get(legacy, {}).get("name", {}).get(item["label"]) or item["name"]
+    amount = entry.partition("@")[2]
+    spec = spec or {}
+    if spec.get("soul_level"):
+        name += f' Lv.{spec["soul_level"]}'
+    if slot == "charm":
+        attr = charm_slot(item, amount or None).split(":")[1]
+        if not amount and item.get("effects"):
+            amount = str(item["effects"][0]["value"][0])
+        return slot, dict(name=name, stat=STAT_NAMES[attr], amount=amount, attribute=attr)
+
+    base = []
+    if slot in ("ring", "earring", "bracelet", "necklace", "orb"):
+        chosen = list(item.get("effects", []))
+        for i, roll in enumerate(spec.get("rolls", [])):
+            chosen.append(item["rng_eff"][i][roll])
+        for effect in chosen:
+            attr = TYPES.get(effect["type"])
+            numeric = effect.get("value_type") in ("RealNumber", "Addition")
+            if attr and numeric and not effect.get("condition"):
+                prefix = "+" if attr == "sp" else ""
+                base.append(f'{STAT_NAMES[attr]}{prefix}{effect["value"][0]}')
+    options = Counter()
+    for gem in spec.get("gems", []):
+        options[gem["stat"]] += gem["value"]
+    extra = [
+        f'{STAT_NAMES[k]}+{format(v, ".15g")}{"%" if k == "critical_rate" else ""}'
+        for k, v in options.items()
+    ]
+    return slot, dict(name=name, count=count, base=base, extra=extra)
+
+
+def equipment_view(catalog, gear, entries, *, samples=None):
+    """The generic ledger identifies item types. Only EX selects inventory instances."""
+    result = {}
+    for key, count in Counter(entries).items():
+        if catalog is None:
+            slot, row = "other", dict(name=key, count=count, base=[], extra=[])
+        else:
+            if samples is None:
+                entry, spec = key, None
+            else:
+                saved, spec = samples[key]
+                entry = saved["item_id"]
+            item = gear[entry.partition("@")[0]]
+            slot, row = item_view(catalog, item, entry, count, spec)
+        result.setdefault(slot, []).append(row)
+    if "charm" in result:
+        result["charm"].sort(key=lambda x: SIX.index(x["attribute"]))
+    return result
+
+
+def guide(plan, report, catalog=None, *, armory=None):
     people = plan["members"]
     mode = "EX" if plan["mode"] == "ex" else "普通"
     demo = report["kind"] == "demo"
     team = []
+    gear = catalog.gear() if catalog and armory is None else None
     for m in people.values():
         style = catalog.style(m["style"])["style"] if catalog else m["style"]
-        bar = "、".join(x["name"] for x in m["skills"].values()) or "普攻"
-        passive = "、".join(
-            catalog.skill(key)["name"] if catalog else key for key in m.get("passive", [])
-        )
-        kit = [bar, passive, m.get("kit"), "、".join(m.get("gear", []))]
+        spells = {}
+        for key, sk in m["skills"].items():
+            cost = "全部" if sk["cost"] == "all" else str(sk["cost"])
+            spells[key] = dict(
+                name=sk["name"], kind=sk["kind"], price=sk.get("resource", "sp").upper() + " " + cost
+            )
+        passive = {
+            k: dict(name=catalog.skill(k)["name"] if catalog else k) for k in m.get("passive", [])
+        }
         team.append(
-            {
-                "name": m["name"],
-                "style": m.get("style_name", style),
-                "style_id": m["style"],
-                "kit": "　".join(v for v in kit if v),
-            }
+            dict(
+                name=m["name"],
+                style=m.get("style_name", style),
+                style_id=m["style"],
+                skills=spells,
+                passives=passive,
+                note=m.get("kit", ""),
+                gear=equipment_view(catalog, gear, m.get("gear", [])) if armory is None else {},
+                stats={k.upper(): m[k] for k in ("dp", "sp", "ep") if k in m},
+            )
         )
     rows = []
     count = 0

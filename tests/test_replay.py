@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from types import SimpleNamespace
 
 from hbr.__main__ import EXAMPLES, compare, export, parser, run
 from hbr.account import review_account
@@ -12,7 +13,7 @@ from hbr.loadout import extra_unlock
 from hbr.mechanics import hit_points
 from hbr.render import model_credit
 from hbr.replay import replay
-from hbr.view import page
+from hbr.view import equipment_view, page
 
 
 class Cells(HTMLParser):
@@ -89,6 +90,86 @@ class Demo(unittest.TestCase):
             )
             self.assertIn("Example · v1", (signed / "axis.html").read_text(encoding="utf-8"))
         self.assertEqual(self.plan, original)
+
+    def test_lineup_orders_cards_by_opening_and_keeps_axis_order(self):
+        self.plan["members"] = dict(reversed(self.actors.items()))
+        html = page(self.plan, self.run_plan())
+        roster = html.split('id="roster"', 1)[1].split('</section>', 1)[0]
+        self.assertEqual(roster.count('class="pick"'), 6)
+        self.assertEqual(roster.count('class="combatant vanguard"'), 3)
+        self.assertEqual(roster.count('class="combatant rear"'), 3)
+        opening = [self.actors[k]["name"] for k in self.rows[0]["seats"]]
+        offsets = [roster.index("<b>" + n + "</b>") for n in opening]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertEqual(html.count('class="spell '), sum(len(x["skills"]) for x in self.actors.values()))
+        self.assertIn("SpPendant", roster)
+        self.assertIn("单人配装", roster)
+        self.assertIn("SP 6", roster)
+        self.assertNotIn('class="capacity"', roster)
+
+    def test_loadout_does_not_mutate_or_trust_text(self):
+        bad = '"><script>no()</script>'
+        self.actors["c"]["kit"] = bad
+        self.actors["b"]["skills"]["boost"]["name"] = bad
+        self.actors["a"]["passive"] = ["static"]
+        self.actors["a"]["style_name"] = bad
+        before = copy.deepcopy(self.plan)
+        report = self.run_plan()
+        html = page(self.plan, report)
+        self.assertEqual(Cells(html).scripts, 1)
+        self.assertNotIn(bad, html)
+        self.assertIn('class="passive">static', html)
+        self.assertGreaterEqual(html.count("&lt;script&gt;no()&lt;/script&gt;"), 3)
+        self.assertEqual(self.plan, before)
+
+    def test_gear_items_are_grouped_by_slot_and_inventory_reference(self):
+        c = SimpleNamespace(zh={
+            "seraphbooster": {"boostername": {"Amp": "增幅一"}},
+            "seraphsphere": {"spherename": {"Unit": "晶片一"}},
+        })
+        gear = {
+            "Unit": dict(name="chip", label="Unit", kind="chips"),
+            "Amp": dict(name="amp", label="Amp", kind="boosters"),
+        }
+        rows = equipment_view(c, gear, ["Unit", "Unit", "Amp"])
+        self.assertEqual(rows["booster"][0]["name"], "增幅一")
+        self.assertEqual(rows["chip"][0]["name"], "晶片一")
+        self.assertEqual(rows["chip"][0]["count"], 2)
+        c.zh.clear()
+        self.assertEqual(equipment_view(c, gear, ["Amp"])["booster"][0]["name"], "amp")
+
+    def test_ring_base_options_and_rolls_stay_distinct(self):
+        c = SimpleNamespace(zh={})
+        def effect(key, n):
+            return dict(type=key, value_type="RealNumber", value=[n, 0])
+        gear = {"Acc.Ring1": dict(
+            name="石戒", label="Acc.Ring1", kind="accessories",
+            effects=[effect("Power", 7)], rng_eff=[[effect("Spirit", 6), effect("Spirit", 9)]],
+        )}
+        saved = dict(item_id="Acc.Ring1")
+        extra = [dict(stat="dex", value=3)] * 2 + [dict(stat="critical_rate", value=0.4)]
+        samples = {"r1": (saved, dict(gems=extra, rolls=[0])), "r2": (saved, dict(gems=extra, rolls=[1]))}
+        a, b = [equipment_view(c, gear, [ref], samples=samples)["ring"][0] for ref in samples]
+        self.assertEqual(a["name"], b["name"])
+        self.assertEqual(a["base"], ["力7", "精6"])
+        self.assertEqual(b["base"], ["力7", "精9"])
+        self.assertEqual(b["extra"], ["巧+6", "暴击率+0.4%"])
+        plain = equipment_view(c, gear, ["Acc.Ring1"])["ring"][0]
+        self.assertEqual(plain["extra"], [])
+        self.assertEqual(plain["base"], ["力7"])
+
+    def test_charm_position_and_value_are_not_pooled(self):
+        c = SimpleNamespace(zh={})
+        gear = {}
+        for n, kind in enumerate(["Power", "Wisdom"], 1):
+            label = f"Acc.Charm{n}"
+            gear[label] = dict(
+                label=label, kind="accessories", name="吊饰",
+                rng_eff=[[dict(type=kind, value_type="RealNumber", value=[v]) for v in [5, 6]]]
+            )
+        choices = equipment_view(c, gear, ["Acc.Charm2@6", "Acc.Charm1@5"])["charm"]
+        self.assertEqual([(x["stat"], x["amount"]) for x in choices], [("力", "5"), ("智", "6")])
+        self.assertEqual(equipment_view(c, gear, ["Acc.Charm1"])["charm"][0]["amount"], "")
 
     def test_replay_and_real_difference(self):
         report = self.run_plan()
