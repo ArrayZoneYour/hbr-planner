@@ -14,7 +14,6 @@ TARGET = {"dance", "invite", "warm"}
 RECOVERY = {"dance": "target", "charge": "self", "barrage": "others"}
 EXTRA = {"dance": "self", "eye": "self", "cheer": "front"}
 PASSIVE = {"armor", "defend", "master"}
-TITLES = dict(recruit="招募", critical="暴击", field="领域", finish="终结", tempo="追加", rush="连发")
 
 
 @dataclass(frozen=True)
@@ -425,7 +424,7 @@ class Flow:
             elif target is not None:
                 raise ValueError("该招不能另选队友")
             if tag == "blast" and len(state.servants) != len(JOBS):
-                raise ValueError("招募尚未集齐")
+                raise ValueError("超级大爆炸要求六人都处于山胁的手下状态")
             if a == "rush" and tag in ATTACK and state.dp[a] < self.maxdp[a]:
                 raise ValueError("DP 低于满值，不能按连发核算")
             if (

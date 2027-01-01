@@ -82,7 +82,7 @@ def parser():
     choice.add_argument("--target", type=int)
     choice.add_argument("--damage", type=int)
     for verb, desc in [
-        ("solve-ex", "按库存搜索单体暗弱点 EX，模拟评分并导出六站位"),
+        ("solve-ex", "用山胁「超级大爆炸」暗超越打法搜索单体 EX"),
         ("verify-ex", "只读 EX 动作提案，重新配表、复算资源与伤害"),
     ]:
         q = command(verb, desc, "data", "account", "event", "out")

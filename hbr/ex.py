@@ -4,7 +4,7 @@ from collections import Counter
 from itertools import islice
 from pathlib import Path
 
-from .ex_flow import PASSIVE, TITLES, Flow
+from .ex_flow import PASSIVE, Flow
 from .ex_gear import Armory
 from .ex_report import build_page, measure, resource_check
 from .ex_roles import JOBS, parties, profiles
@@ -72,7 +72,7 @@ class Problem:
             keys(picks[j], "style support items")
             candidates = [p for p in self.groups[j] if p.style == picks[j]["style"]]
             if len(candidates) != 1:
-                raise ValueError(j + " 风格、突破或技能来源不满足战术要求")
+                raise ValueError("提案中的主战风格、突破或技能来源不符合这套暗超越打法")
             team[j] = candidates[0]
         flow = self.flow(team, picks)
         moves = [decode_move(flow, r) for r in data["moves"]]
@@ -137,7 +137,7 @@ class Problem:
                     if j in move.commands
                 }
                 if len(active) > limits[j]:
-                    why = f"{TITLES[j]}位（{j}）技能格不足或未登记"
+                    why = self.c.char_name(team[j].card) + "的技能格不足或未登记"
                     if why not in reasons:
                         reasons.append(why)
                     return False
@@ -162,10 +162,19 @@ class Problem:
         counts = Counter()
         best = None
         reasons = []
-        missing = [j for j in JOBS if not self.groups[j]]
-        if missing:
-            labels = "、".join(f"{TITLES[j]}位（{j}）" for j in missing)
-            raise ValueError(f"当前战术缺少匹配的{labels}。请核对持有、突破被动和技能来源")
+        if not all(self.groups[j] for j in JOBS):
+            held = [k for k, v in self.a["styles"].items() if v["owned"]]
+            people = {self.c.styles[k]["chara_label"] for k in held}
+            if len(people) < 6:
+                raise ValueError(
+                    f"这份存档只登记了 {len(people)} 名不同角色，请先核对持有并导出至少六人"
+                )
+            raise ValueError(
+                f"已登记 {len(people)} 名角色、{len(held)} 个持有风格。"
+                "自动求解只实现了山胁「超级大爆炸」这套暗超越打法，当前未匹配。"
+                "尚未模拟得分，其他队伍能否达标仍待核算。"
+                "请用同一份存档运行 prepare，按 docs/ex.md 的「换队排轴」继续。"
+            )
         for team in islice(parties(self.groups), 32):
             counts["parties"] += 1
             try:
