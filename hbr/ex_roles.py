@@ -65,7 +65,7 @@ def in_element(row, element):
 
 def identify(row, element):
     """Only map effects with an implemented ordering and branch condition."""
-    if row.get("consume_type") != "Sp" or row["sp_cost"] < 0:
+    if row.get("is_strval") or row.get("consume_type") != "Sp" or row["sp_cost"] < 0:
         return None
     kinds = types(row)
     target = row["target_type"]

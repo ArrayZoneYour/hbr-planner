@@ -65,6 +65,8 @@ def _check_source(catalog, account, member, skill_id, roots, orbs):
     if skill_id not in catalog.skills:
         raise ValueError(f"{sid} 未找到技能 {skill_id}")
     raw = catalog.skills[skill_id]
+    if raw.get("is_strval"):
+        raise ValueError(f"{sid} {skill_id} 是技能内部分支，请携带原技能")
     if skill_id in orbs:
         unlocked = account.get("orb_activation", {})
         if not any(

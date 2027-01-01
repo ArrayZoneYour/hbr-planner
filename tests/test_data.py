@@ -317,6 +317,79 @@ class CatalogCase(unittest.TestCase):
         with self.assertRaises(ValueError):
             skill_index([{"data": [dict(direct, sp_cost=9)]}], [direct])
 
+    def test_evolved_choice_is_selectable_but_not_its_outcomes(self):
+        data = dataset()
+        base = data["skills"][0]
+        child = dict(base, label="sAEv1a", id=300, is_strval=True)
+        evolved = dict(
+            base,
+            label="sAEv1",
+            id=200,
+            parts=[
+                dict(
+                    skill_type="SkillCondition",
+                    strval=[child, dict(child, id=301, label="sAEv1b")],
+                )
+            ],
+        )
+        style = data["styles"][0]
+        style["skills"].append(evolved)
+        data["skills"].append(evolved)
+        style["ability_tree"] = [dict(ability_list=[dict(type="SkillEvolution", skill=100)])]
+        for key in ("styles", "skills"):
+            (self.root / (key + ".json")).write_text(pretty(data[key]), encoding="utf-8")
+        catalog = Catalog(self.root)
+        member = self.plan["members"]["A"]
+        command = member["skills"].pop("sA")
+        for label in ("sAEv1", "sAEv1a", "sAEv1b"):
+            with self.subTest(skill=label):
+                self.assertEqual(catalog.skill(label)["id"], label)
+                member["skills"] = {label: command}
+                self.plan["rows"][0]["actions"]["A"] = label
+                if label == "sAEv1":
+                    result = replay(self.plan, self.account, catalog)
+                    self.assertEqual(result["history"][0]["costs"]["A"], 2)
+                else:
+                    with self.assertRaisesRegex(ValueError, "内部分支"):
+                        replay(self.plan, self.account, catalog)
+
+    def test_master_or_orb_unlock_cannot_select_a_nested_outcome(self):
+        from hbr.loadout import _check_source
+
+        member = self.plan["members"]["A"]
+        self.account["skill_state"] = {"A|master": True}
+        self.account["orb_activation"] = {"A|Acc.Orb1": True}
+        for label in ("AMasterlySkill01a", "OrbChild"):
+            with self.subTest(skill=label):
+                row = dict(self.c.skills["sA"], label=label)
+                self.c.skills[label] = row
+                orbs = {"OrbChild": {"Acc.Orb1"}}
+                args = (self.c, self.account, member, label, {}, orbs)
+                self.assertIs(_check_source(*args), row)
+                row["is_strval"] = True
+                with self.assertRaisesRegex(ValueError, "内部分支"):
+                    _check_source(*args)
+
+    def test_nested_master_is_not_a_standalone_ex_candidate(self):
+        from hbr.ex_roles import identify
+
+        row = dict(
+            consume_type="Sp",
+            sp_cost=0,
+            target_type="None",
+            passive={"timing": "OnBattleStart"},
+            parts=[{"skill_type": "MemorySpirit"}],
+        )
+        self.assertEqual(identify(row, "Dark"), "master")
+        self.assertIsNone(identify(dict(row, is_strval=True), "Dark"))
+
+    def test_canonical_skill_overrides_nested_namesake_for_loadout(self):
+        direct = self.c.skills["sA"]
+        nested = dict(direct, is_strval=True, sp_cost=90)
+        self.c.skills["sA"] = skill_index([{"child": nested}], [direct])["sA"]
+        result = replay(self.plan, self.account, self.c)
+        self.assertEqual(result["history"][0]["costs"]["A"], 2)
+
     def test_airgapped_fetch(self):
         requests = []
 
