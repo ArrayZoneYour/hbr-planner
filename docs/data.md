@@ -54,4 +54,21 @@ python -m hbr score --data local/jp --event 108 --mode normal --at 2026-12-28T20
 
 `detail style ID`、`detail skill ID`、`detail gear ID`、`detail enemy ID` 后接 `--data local/jp` 查原始条目。先用 `search` 找 ID。`panel ID --data local/jp --account local/account.json` 按实际等级、突破、称号、转生与已填潜能估算裸装。默认省略训练及跨风格加成，`--all-nodes` 切换为假定已持有风格满训练的情形，不等于游戏菜单实测。装备、支援面板计算另见 `hbr/panel.py`，不会自动选最高配置。
 
-以下是通用工具的范围。`hbr/mechanics.py` 提供攻击、纯智力强化、单次承伤和按段回收算式，调用时要给具体技能分支、面板和边境值。回合检查默认只计原始有效命中和已声明的收益，不自动加入追击、装备回收、暴击、破坏率或连发。部队同步参照[日服说明](https://api.heaven-burns-red.wfs.games/web/announcement/999700264?region=1&language=1&phoneType=4)和[同步等级资料](https://game8.jp/heavenburnsred/841825)。仅实现已核对的两支部队。属性超越参照[机制说明](https://game8.jp/heavenburnsred/752616)。面板取整参考 [hbr_calc_web 的说明实现](https://github.com/RoyWu0922/hbr_calc_web/blob/main/src/engine/whiteStats.ts) 与[数值参考](https://gacha-data.com/heaven-burns-red/stat_calc/)，伤害区间参考[伤害计算资料](https://github.com/hbr-tool/damage-calculator)。外部资料及原代码不随包分发。
+以下是通用工具的范围。`hbr/mechanics.py` 提供攻击、纯智力强化、单次承伤和按段回收算式，调用时要给具体技能分支、面板和边境值。回合检查默认只计原始有效命中和已声明的收益，不自动加入追击、装备回收、暴击、破坏率或连发。部队同步参照[日服说明](https://api.heaven-burns-red.wfs.games/web/announcement/999700264?region=1&language=1&phoneType=4)和[同步等级资料](https://game8.jp/heavenburnsred/841825)。通用行动回放中的同步效果只实现了已核对的两支部队。任务核对可独立读取其他部队的门槛。属性超越参照[机制说明](https://game8.jp/heavenburnsred/752616)。面板取整参考 [hbr_calc_web 的说明实现](https://github.com/RoyWu0922/hbr_calc_web/blob/main/src/engine/whiteStats.ts) 与[数值参考](https://gacha-data.com/heaven-burns-red/stat_calc/)，伤害区间参考[伤害计算资料](https://github.com/hbr-tool/damage-calculator)。外部资料及原代码不随包分发。
+
+<a id="squad-missions"></a>
+
+## 部队任务核对
+
+本机需同一批的风格、技能、积分挑战、部队任务和恒星战资料。若已有表，可直接把同来源的 `missions.json` 和 `dimension_battle.json` 放在资料目录。要从头准备，在确认来源允许后显式选用 `fetch --missions`。下面示例使用日服第 108 期后半，第二条命令不联网。
+
+```sh
+python -m hbr fetch --event 108 --difficulty 34 --missions --out local/team-data
+python -m hbr squad-missions --team 31B --level 3 --event 108 --at 2027-01-01T18:00+09:00 --difficulty 34 --data local/team-data --account local/account.json
+```
+
+- 先看 `requirements` 与 `titles`。称号按同队角色去重。有人没填时合计与缺口均为 `null`，看 `missing` 补数。持有多张风格也只算一人。
+- 要检查正在考虑的六个主战，追加 `--styles` 和按前左至后右排列的六个风格 ID。未提供时只看 `can_field_six`，不代表已经选出合格队伍。支援、训练和技能另核。
+- `normal` 与 `central` 分别按日期核对。没有当期活动时对应项为 `null`。恒星战只查中央的普通难度，要求名称与数值同时匹配。行星加成只列条件，实际派遣由玩家确认。下载项含恒星战表，未下载恒星战逐个敌人的行动文件。
+- 需要普通战的单动伤害门槛时，追加 `--turn` 和回合数，按需指定 `--rule` 与 `--no-break`。字母只在当前时段有效，按 `normal.rules` 文字确认。`rule_positions` 为整张规则表中从 1 开始的位置，避免把后半局部字母误当作全期的顺序。
+- `recorded_level` 只来自存档。留空表示未知，目标等级和实绩分开。该命令始终不启用同步，也不根据战斗门槛推定已通关。它不能自动解出所有队伍的击杀方案。

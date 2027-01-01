@@ -45,7 +45,7 @@ def download(key):
     return raw
 
 
-def fetch(number, out, *, reader=download, pause=time.sleep):
+def fetch(number, out, *, reader=download, pause=time.sleep, missions=False, difficulty=40):
     """Fetch one edition and its two selected encounters serially, without retries."""
     out = Path(out)
     if out.exists():
@@ -69,9 +69,10 @@ def fetch(number, out, *, reader=download, pause=time.sleep):
 
     event = find_event(get("score_attack"), number)
     foes = set()
-    for row in event["battles"]:
-        if row["d"] == 40:
-            foes.update(row["b"])
+    matches = [row for row in event["battles"] if row["d"] == difficulty]
+    if len(matches) != 1 or not matches[0]["b"]:
+        raise ValueError("请检查下载时选择的普通战难度")
+    foes.update(matches[0]["b"])
     if event.get("ex"):
         foes.update(event["ex"]["battle"]["b"])
     if not 1 <= len(foes) <= 6:
@@ -83,6 +84,10 @@ def fetch(number, out, *, reader=download, pause=time.sleep):
             raise ValueError("敌方标识不一致")
     for name in TABLES:
         get(name)
+    if missions:
+        for name in ("missions", "dimension_battle"):
+            if not isinstance(get(name), list):
+                raise ValueError("部队任务或恒星战原表格式不符")
     out.mkdir(mode=0o700, parents=True)
     for name, raw in saved.items():
         write(out / (name + ".json"), raw)

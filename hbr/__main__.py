@@ -11,7 +11,7 @@ from .panel import estimate
 from .render import model_credit
 from .replay import replay
 from .score import calculator, encounter
-from .teams import shortlist
+from .teams import shortlist, squad_missions
 from .view import page
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -44,6 +44,15 @@ def parser():
     command("demo", "运行虚构队伍示例，无需联网或账号", "out")
     f = command("fetch", "仅此命令会按需下载公共原表，先确认来源条款", "out")
     f.add_argument("--event", type=int, required=True)
+    f.add_argument("--missions", action="store_true", help="同时下载部队任务表和恒星战表")
+    f.add_argument("--difficulty", type=int, default=40, help="要下载的普通战敌方难度")
+    q = command("squad-missions", "核对部队任务、纯队与称号缺口", "data", "account", "event")
+    q.add_argument("--team", required=True, help="部队名，以当前任务表为准")
+    q.add_argument("--level", type=int, default=3, choices=(1, 2, 3))
+    q.add_argument("--styles", nargs=6, help="按六个位置给出主战风格 ID")
+    q.add_argument("--turn", type=int, help="如需反推普通战所需伤害，填写结算回合")
+    q.add_argument("--rule", default="none", help="当期有效规则中的局部字母，默认 none")
+    q.add_argument("--no-break", action="store_true", help="反推时计入我方无人破盾")
     q = command("workbench", "生成预载存档的本机编辑页", "data", "account")
     q.add_argument("--out", type=Path, required=True, help="项目 local/ 下的新 HTML 文件")
     command("prepare", "生成按期数筛选的本地资料夹", "data", "account", "event", "out")
@@ -158,7 +167,10 @@ def run(a):
     if a.cmd == "fetch":
         from .fetch import fetch
 
-        return fetch(integer(a.event, "期数", 1, 99999), a.out)
+        return fetch(
+            integer(a.event, "期数", 1, 99999), a.out, missions=a.missions,
+            difficulty=integer(a.difficulty, "普通难度", 1, 999),
+        )
     if a.cmd == "workbench":
         from .workbench import workbench
 
@@ -187,6 +199,11 @@ def run(a):
             "skill": catalog.skills,
             "gear": catalog.gear() if a.kind == "gear" else {},
         }[a.kind][a.id]
+    if a.cmd == "squad-missions":
+        return squad_missions(
+            catalog, account, team=a.team, level=a.level, event=a.event, at=a.at,
+            difficulty=a.difficulty, styles=a.styles, turn=a.turn, rule=a.rule, no_break=a.no_break,
+        )
     if a.cmd == "teams":
         return shortlist(catalog, account, load(a.spec))
     if a.cmd == "panel":

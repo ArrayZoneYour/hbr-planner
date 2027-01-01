@@ -19,7 +19,7 @@ from hbr.panel import (
 )
 from hbr.replay import replay
 from hbr.score import calculator, encounter, find_event
-from hbr.teams import shortlist
+from hbr.teams import shortlist, squad_missions
 
 DAY = "2026-12-26T09:00:00+09:00"
 NIGHT = "2027-01-01T11:00:00+09:00"
@@ -423,3 +423,165 @@ class Numbers(unittest.TestCase):
             ),
             100,
         )
+
+
+class SquadTaskCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        data = dataset()
+        data["styles"][-1]["team"] = "Other"
+        for name in ("styles", "skills", "event"):
+            self.put(name, data[name])
+        self.c = Catalog(self.folder)
+        self.user = {
+            "styles": {s: {"owned": True} for s in "ABCDEFGH"},
+            "characters": {s: {"title_rank": 6} for s in "ABCDEF"},
+        }
+        self.rows = []
+        for i, (kind, amount, extra) in enumerate(
+            [
+                ("ScoreAttackHighScore", 1300000, ""),
+                ("DimensionCentralClearDifficulty", 5, "X"),
+                ("TotalTitleBadgeRank", 45, ""),
+            ], 1
+        ):
+            self.rows.append(dict(
+                label=f"mission.synchro.team31C.Lv3.{i}", category="Synchro",
+                type="SpecifiedTeam" + kind, in_date=DAY, out_date="",
+                conditions=[{"label": "31C", "value": amount}, {"label": extra, "value": 0}],
+            ))
+        self.x = dict(label="Center", dn="X", d=5, b=["Core"])
+        self.fight = dict(
+            label="Season", in_date=DAY, out_date=END, central=[self.x],
+            ex_mode=[dict(self.x, label="NotNormal")],
+            satellites=[{"enchant": {"desc": "example"}}],
+        )
+        self.put("missions", self.rows)
+        self.put("dimension_battle", [self.fight])
+
+    def put(self, key, obj):
+        (self.folder / (key + ".json")).write_text(pretty(obj), encoding="utf-8")
+
+    def run_case(self, **kw):
+        args = dict(team="31C", event=9, level=3, at=DAY, styles=list("ABCDEF"))
+        return squad_missions(self.c, self.user, **(args | kw))
+
+    def test_one_total_per_character_and_no_preborrowed_bonus(self):
+        source = copy.deepcopy(self.user)
+        info = self.run_case(rule="A", turn=4, no_break=True)
+        self.assertTrue(info["can_field_six"])
+        self.assertEqual(info["titles"]["total"], 36)
+        self.assertEqual(info["titles"]["shortfall"], 9)
+        self.assertEqual(info["normal"]["threshold"]["target"], 1300000)
+        self.assertEqual(info["normal"]["rule_positions"], {"A": 1})
+        self.assertEqual(info["central"]["battle"], "Center")
+        self.assertEqual(info["central"]["planet_effects"], ["example"])
+        self.assertIsNone(info["recorded_level"])
+        self.assertFalse(info["synchronization_used"])
+        self.assertEqual(source, self.user)
+        self.user["squad_sync"] = {"31C": 2}
+        self.assertEqual(self.run_case()["recorded_level"], 2)
+        self.assertFalse(self.run_case()["synchronization_used"])
+
+    def test_check_styles_exactly_and_allow_substitution(self):
+        self.assertEqual(self.run_case(styles=list("GBCDEF"))["checked_lineup"][0], "G")
+        for ids in ["ABCDEG", "ABCDEH", "ABCDE", "ABCDEZ"]:
+            with self.subTest(ids=ids), self.assertRaises(ValueError):
+                self.run_case(styles=list(ids))
+        self.user["styles"]["F"]["owned"] = False
+        with self.assertRaises(ValueError):
+            self.run_case()
+        self.assertFalse(self.run_case(styles=None)["can_field_six"])
+        self.assertIsNone(self.run_case(styles=None)["checked_lineup"])
+
+    def test_missing_title_is_unknown(self):
+        del self.user["characters"]["A"]
+        t = self.run_case()["titles"]
+        self.assertEqual(t["missing"], ["A"])
+        self.assertIsNone(t["total"])
+        self.assertIsNone(t["shortfall"])
+        self.user["characters"]["A"] = {"title_rank": 15}
+        self.assertEqual(self.run_case()["titles"]["shortfall"], 0)
+
+    def test_alternate_team_and_level_from_tables(self):
+        for row in self.c.styles.values():
+            if row["team"] == "31C":
+                row["team"] = "Test"
+        for row in self.rows:
+            row["label"] = row["label"].replace("31C.Lv3", "Test.Lv2")
+            row["conditions"][0]["label"] = "Test"
+        self.rows[-1]["conditions"][0]["value"] = 50
+        self.rows[1]["conditions"] = [{"label": "Test", "value": 4}, {"label": "S", "value": 0}]
+        self.put("missions", list(reversed(self.rows)))
+        self.x.update(d=4, dn="S")
+        self.put("dimension_battle", [self.fight])
+        out = self.run_case(team="Test", level=2)
+        self.assertEqual(out["titles"]["shortfall"], 14)
+        self.assertEqual(out["requirements"]["class"], "S")
+        with self.assertRaises(ValueError):
+            self.run_case(team="Test", level=3)
+
+    def test_reject_ambiguous_or_malformed_terms(self):
+        for bad in [
+            self.rows + [self.rows[0]], self.rows[1:],
+            [dict(self.rows[0], type="Unknown"), *self.rows[1:]],
+            [dict(self.rows[0], in_date=NIGHT), *self.rows[1:]],
+            [dict(self.rows[0], out_date="2026-01-01T00:00Z"), *self.rows[1:]],
+        ]:
+            self.put("missions", bad)
+            with self.assertRaises(ValueError):
+                self.run_case()
+        for wrong in [dict(label="Other", value=7), dict(label="31C", value=True)]:
+            self.rows[0]["conditions"][0] = wrong
+            self.put("missions", self.rows)
+            with self.assertRaises(ValueError):
+                self.run_case()
+
+    def test_central_rank_and_name_must_agree(self):
+        for bad in [
+            [], [dict(self.x, dn="EX")], [dict(self.x, d=4)], [self.x, self.x],
+            [dict(self.x, b=[])], [dict(self.x, b="Core")],
+        ]:
+            self.put("dimension_battle", [dict(self.fight, central=bad)])
+            with self.assertRaises(ValueError):
+                self.run_case()
+        self.put("dimension_battle", [self.fight, self.fight])
+        with self.assertRaises(ValueError):
+            self.run_case()
+
+    def test_battles_are_independent_and_half_changes(self):
+        self.put("dimension_battle", [dict(self.fight, in_date=NIGHT)])
+        self.assertIsNone(self.run_case()["central"])
+        self.assertIsNotNone(self.run_case()["normal"])
+        self.assertEqual(self.run_case(at=NIGHT)["normal"]["rule_positions"], {"A": 2})
+        self.assertIsNotNone(self.run_case(at=END)["central"])
+        self.put("dimension_battle", [dict(self.fight, out_date="2028-01-01T00:00Z")])
+        after = self.run_case(at="2027-01-15T13:00+09:00")
+        self.assertIsNone(after["normal"])
+        self.assertIsNotNone(after["central"])
+        for kw in [dict(at="2026-12-27"), dict(no_break=True), dict(turn=9, at=NIGHT, rule="A")]:
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.run_case(**kw)
+
+    def test_fetch_mission_tables_only_on_request(self):
+        requests = []
+        data = fixture()
+        data["battles"].append(dict(FIGHT, d=19, b=["Variant"]))
+
+        def reader(k):
+            requests.append(k)
+            if k.startswith("enemies/"):
+                return pretty({"label": k.split("/")[1]}).encode()
+            return pretty({"score_attack": [data], "missions": self.rows,
+                           "dimension_battle": [self.fight]}.get(k, ["mock"])).encode()
+
+        path = self.folder / "new"
+        fetch(9, path, missions=True, difficulty=19, reader=reader, pause=lambda _: None)
+        self.assertIn("enemies/Variant", requests)
+        self.assertEqual(requests[-2:], ["missions", "dimension_battle"])
+        self.assertEqual(load(path / "missions.json"), self.rows)
+        self.assertNotIn("account", requests)
+        with self.assertRaises(ValueError):
+            fetch(9, self.folder / "bad", difficulty=30, reader=reader, pause=lambda _: None)

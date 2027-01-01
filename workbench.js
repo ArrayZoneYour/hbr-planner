@@ -348,7 +348,7 @@ function tab(name){
   const categories=new Set((people?cards:gear).map(c=>c.group));
   for(const k of (people?categories:Object.keys(groups).filter(k=>categories.has(k))))$("group").append(opt(k,people?k:groups[k]));
   $("levels").replaceChildren();
-  for(const team of ["30G","31C"]){
+  for(const team of ["30G","31B","31C","31F"]){
     field($("levels"),team,select(team,[[1,"Lv.1"],[2,"Lv.2"],[3,"Lv.3"]],account.squad_sync[team],
       v=>setValue(account.squad_sync,team,v?Number(v):null)));
   }
