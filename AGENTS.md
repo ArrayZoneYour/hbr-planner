@@ -9,6 +9,11 @@
 - For a trial, solve and verify using examples/account.json and clearly label the results as simulated on the sample. To edit, run workbench --starter or --blank with --data and a new --out under local/. For a named existing file use --account instead. Provide a clickable link to the resulting local page. Keep the project together. Do not invent a completed export or assume that edits have been saved.
 - Wait for the player to export and identify the new file. Use check-account and summarize the counts, remaining unknowns and matches_example. If a file matches the sample, or if edited values may still be inherited, confirm the inventory before claiming a personal result. Re-solve and verify on the confirmed save. Never overwrite the example, the original, or earlier outputs.
 
+## Returning players
+
+- Follow [the update guide](README.md#update). When starting a new event or after about a week of use, briefly remind the player to check the project revision, event tables and personal inventory separately. Skip repeated reminders in the same session. Do not schedule checks.
+- Keep this local unless authorized. When offline or the revision is unknown, say so. Preserve the old checkout, local files, icons and outputs. Never overwrite a save or silently replace the data behind an old proposal. After an update, check-account and solve again in a new directory before verifying. Reproduce problems using the original inputs first.
+
 ## Helping a player report a problem
 
 - Read docs/feedback.md. Preserve the problem files. Identify the actual code revision, tables, save and task used by the failing command or plugin. Never substitute the sample, use another version's report, or silently retry. If unknown, leave the details out and use the Issue template.
