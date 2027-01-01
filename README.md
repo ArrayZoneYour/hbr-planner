@@ -4,6 +4,10 @@
 
 **源码公开，采用[自定义许可](LICENSE)。** 许可不授予 Anthropic 及其受控实体，任何人都不得将本项目代码、修改稿或片段交给 Claude 或 Anthropic 服务，包括通过第三方模型路由、IDE 和代理。使用前请先核对自己的 AI 工具设置。这份许可基于 MIT 条款，附有额外限制，不属于标准 MIT 或 OSI 开源许可。
 
+## 想直接排 EX
+
+先按下方步骤准备本机库存和资料，再看 [EX 求解和复算](docs/ex.md)。`solve-ex` 从现有风格、技能来源、装备和敌方行动搜索一条可操作的轴。`verify-ex` 只接受选人、实物配装和动作，重新检查资源、击杀与模拟得分。当前支持第 108 期这类单体暗弱点、暗超越集中进攻的战术。实测前请核对训练条件。
+
 ## 先看看成品
 
 在 GitHub 选择 **Code → Download ZIP**，解压后双击 `examples/preview.html`。表格默认前左、前中、前右、后左、后中、后右。点回合名看 SP 和 OD，点「按角色」追踪同一个人。
@@ -35,7 +39,19 @@ python -m hbr fetch --event 108 --out local/jp
 
 双击项目根目录的 `index.html`，点「选择资料表」，可一次选中 `local/jp` 下的 JSON。至少需要 `styles.json`，同时选 `zhTW.json` 可显示繁中名字。勾选持有风格，填突破，点角色名填养成。只需录入想用的角色，至少六名不同角色。跨风格技能的来源也要勾选。
 
-再填「装备数量」和「部队与提问」。点「导出账号」，把下载的 `account.json` 放到项目的 `local/` 下。页面不保存浏览历史或自动备份，下次可点「导入存档」。没有游戏登录步骤。
+点角色名后可展开潜能和已习得宝玉技能。潜能填游戏内的节点等级。再填「装备数量」和「部队与提问」。点「导出账号」，把下载的 `account.json` 放到项目的 `local/` 下。页面不保存浏览历史或自动备份，下次可点「导入存档」。没有游戏登录步骤。
+
+#### 已有存档怎么改
+
+从项目根目录运行下面这条命令，双击生成的 `local/我的持有.html` 可直接编辑一份副本。这个页面要和项目放在一起。原档会保留。修改后点「导出账号」，将新文件另存为 `local/test.json`，在排轴命令中把 `--account` 换成新路径并使用新输出目录。原提案绑定生成时的库存，改了库存要重新求解。
+
+```sh
+python -m hbr workbench --data local/jp --account local/account.json --out local/我的持有.html
+```
+
+#### 风格图标可选
+
+不放图也可以登记、求解和验算。如果有权使用相应缩略图，按 [本机映射规则](docs/data.md#icons) 将同名 WebP 放入项目的 `local/icons/`。每个风格单独对应一张图，可以只放常用的。录入页、行动轴和配队页会显示已有图片。工具不下载图片，缺图时保留文字。生成的个人排轴包含用到的缩略图，离线打开一个 HTML 就能看。请勿把私人文件发到公开仓库。
 
 ### 3. 让自己的 AI 排轴
 
@@ -55,7 +71,7 @@ python -m hbr prepare --data local/jp --account local/account.json --event 108 -
 
 ### 4. 核对，再实战
 
-假设 AI 把 EX 方案放在 `local/ex.json`。
+如果走上面的 EX 专用求解，请用 [verify-ex](docs/ex.md)。以下是通用资源检查。假设 AI 把 EX 方案放在 `local/ex.json`。
 
 ```sh
 python -m hbr check local/ex.json --data local/jp --account local/account.json --out local/ex-01

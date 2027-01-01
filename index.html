@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>HBR Planner · 我的持有</title>
 <link rel="stylesheet" href="workbench.css">
 <script src="workbench.js" defer></script>
@@ -27,7 +27,7 @@
 <li><b>勾选风格，填写突破</b><p>同一角色的等级可以共用。按实际填写部队等级、技能格和大师解锁。忘了的字段可以留空。</p></li>
 <li><b>保存后交给你的 AI</b><p>把导出的 <code>account.json</code> 放进 <code>local/</code>。照 README 生成当期资料，再用自己的目标分提问。</p></li>
 </ol>
-<p class="fine">这里不需要游戏账号和密码。已有存档可以在加载原表后导入。</p>
+<p class="fine">这里不需要游戏账号和密码。已有存档可以在加载原表后导入。本机可选图标放在 <code>local/icons/</code>，文件名用风格表的 <code>image</code>。不放图也能排轴。</p>
 </section>
 <section id="book" hidden>
 <nav aria-label="录入内容"><button class="tab" aria-pressed="true" data-tab="cards">角色与风格</button>

@@ -31,7 +31,8 @@ def parser():
         if "event" in groups:
             q.add_argument("--event", type=int, required=True, help="期数")
             q.add_argument("--at", required=True, help="带时区的时间，如 2026-12-28T12:00+09:00")
-            q.add_argument("--difficulty", type=int, default=40)
+            if name not in ("solve-ex", "verify-ex"):
+                q.add_argument("--difficulty", type=int, default=40)
         if "mode" in groups:
             q.add_argument("--mode", choices=["normal", "ex"], required=True)
         return q
@@ -39,6 +40,8 @@ def parser():
     command("demo", "运行虚构队伍示例，无需联网或账号", "out")
     f = command("fetch", "仅此命令会按需下载公共原表，先确认来源条款", "out")
     f.add_argument("--event", type=int, required=True)
+    q = command("workbench", "生成预载存档的本机编辑页", "data", "account")
+    q.add_argument("--out", type=Path, required=True, help="项目 local/ 下的新 HTML 文件")
     command("prepare", "生成按期数筛选的本地资料夹", "data", "account", "event", "out")
     command("event", "查看所选时间的挑战规则和敌方参数", "data", "event", "mode")
     q = command("search", "查找风格与技能，支持繁中名称和英文 ID", "data")
@@ -60,6 +63,17 @@ def parser():
     choice = q.add_mutually_exclusive_group(required=True)
     choice.add_argument("--target", type=int)
     choice.add_argument("--damage", type=int)
+    for verb, desc in [
+        ("solve-ex", "按库存搜索单体暗弱点 EX，模拟评分并导出六站位"),
+        ("verify-ex", "只读 EX 动作提案，重新配表、复算资源与伤害"),
+    ]:
+        q = command(verb, desc, "data", "account", "event", "out")
+        q.add_argument("--rule", help="本半期挑战字母，默认全能力规则中加分最高者")
+        q.add_argument("--target", type=int, help="默认取 EX 非循环最高奖励")
+        if verb == "solve-ex":
+            q.add_argument("--width", type=int, default=36, help="蓄力阶段每轮保留的候选数，1–256")
+        else:
+            q.add_argument("proposal", type=Path)
     q = command("check", "核对个人方案并导出资源账、六站位页面", "data", "account", "out")
     q.add_argument("plan", type=Path)
     q = command("compare", "与同一方案的一处实际读数对照，供 AI 修订")
@@ -136,10 +150,18 @@ def run(a):
         from .fetch import fetch
 
         return fetch(integer(a.event, "期数", 1, 99999), a.out)
+    if a.cmd == "workbench":
+        from .workbench import workbench
+
+        return workbench(a.data, a.account, a.out)
     if a.cmd == "compare":
         return compare(load(a.ledger), load(a.observations))
     catalog = Catalog(a.data)
     account = load(a.account) if getattr(a, "account", None) else None
+    if a.cmd in ("solve-ex", "verify-ex"):
+        from .ex import run_ex
+
+        return run_ex(a, catalog, account)
     if a.cmd == "check":
         return export(load(a.plan), account, a.out, catalog)
     if a.cmd == "search":
@@ -160,7 +182,11 @@ def run(a):
     if a.cmd == "panel":
         review_account(account, catalog.styles)
         return estimate(
-            a.style, account, catalog.styles, indexed(catalog.read("characters")), all_nodes=a.all_nodes
+            a.style,
+            account,
+            catalog.styles,
+            indexed(catalog.read("characters")),
+            all_nodes=a.all_nodes,
         )
     if a.cmd == "prepare":
         return prepare(catalog, account, a.event, a.at, a.difficulty, a.out)
@@ -176,6 +202,8 @@ def main():
     try:
         result = run(a)
         sys.stdout.write(pretty(result))
+        if a.cmd in ("solve-ex", "verify-ex") and not result["meets_target"]:
+            return 3
     except (
         ValueError,
         OSError,

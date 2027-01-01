@@ -45,6 +45,7 @@ def guide(plan, report, catalog=None):
             {
                 "name": m["name"],
                 "style": m.get("style_name", style),
+                "style_id": m["style"],
                 "kit": "　".join(v for v in kit if v),
             }
         )
@@ -133,4 +134,4 @@ def guide(plan, report, catalog=None):
 
 
 def page(plan, report, catalog=None):
-    return render(guide(plan, report, catalog))
+    return render(guide(plan, report, catalog), catalog)

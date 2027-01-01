@@ -3,6 +3,8 @@
 from html import escape
 from pathlib import Path
 
+from .portraits import portrait
+
 HERE = Path(__file__).resolve().parent
 POSITIONS = ("前左", "前中", "前右", "后左", "后中", "后右")
 KINDS = ("support", "weak", "attack", "finish", "ordinary")
@@ -54,12 +56,18 @@ def table_head(character_header, by_seat):
     )
 
 
-def render(guide):
+def render(guide, catalog=None):
     members = guide["members"]
     names = [m["name"] for m in members]
     if len(set(names)) != 6 or len(names) != 6:
         raise ValueError("The axis requires six distinct characters")
-    icons = {m["name"]: "" for m in members}
+
+    def icon(member, key, title):
+        if catalog is None or key not in member:
+            return ""
+        return portrait(catalog.styles.get(member[key], {}), title)
+
+    icons = {m["name"]: icon(m, "style_id", m["style"]) for m in members}
     header = "".join(
         f'<th scope="col"><div class="who">{icons[m["name"]]}<div><b>{escape(m["name"])}</b>'
         f"<small>{escape(m['style'])}</small></div></div></th>"
@@ -67,7 +75,7 @@ def render(guide):
     )
     roster = "".join(
         f"<div>{icons[m['name']]}<div><b>{escape(m['name'])}　{escape(m['style'])}</b>"
-        f"<p>{escape(m['kit'])}</p></div></div>"
+        f"<p>{icon(m, 'support_id', m.get('support_label', '支援'))}{escape(m['kit'])}</p></div></div>"
         for m in members
     )
     by_seat = any("formation" in row for stage in guide["stages"] for row in stage["rows"])
@@ -164,7 +172,7 @@ def render(guide):
             "setup",
         )
     }
-    return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{e["event"]} · {e["title"]}</title><style>{css}</style></head><body><main>
+    return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{e["event"]} · {e["title"]}</title><style>{css}</style></head><body><main>
 <header class="mast"><div><h1>积分挑战 <em>{e["event"]}</em><span class="sep"> / </span>{e["title"]}</h1><p>{e["rule"]} <i></i> <b>{e["summary"]}</b></p></div><div class="deadline">{e["deadline"]}</div></header>
 <nav aria-label="排轴导航"><div class="teams">{menu}</div><div class="more"><a data-view="roster" href="#roster">配队与技能</a><a data-view="score" href="#score">分数线</a></div></nav>
 <section id="axis" class="sheet {mode}{" has-formation" if by_seat else ""}"><div class="axis-title"><div><h2>{e["team"]}</h2><p>{e["opening"]}</p></div><div class="axis-options">{switch}<div class="key"><span class="k1">辅助</span><span class="k2">削弱</span><span class="k3">攻击</span><span class="k4">主炮</span></div></div></div>

@@ -34,7 +34,11 @@ def review_account(account, styles=None):
         keys(record, "", "level reincarnation title_rank")
         _nums(record, {"level": (1, 200), "reincarnation": (0, 20), "title_rank": (1, 15)})
     for sid, record in _pairs(account["styles"]):
-        keys(record, "owned", "breakthrough style_level blossomed latent_levels orb_complete")
+        keys(
+            record,
+            "owned",
+            "breakthrough style_level blossomed latent_levels latent_nodes orb_complete",
+        )
         boolean(record["owned"])
         if styles is not None and sid not in styles:
             raise ValueError(f"资料表不含 {sid}，请核对版本和风格 ID")
@@ -43,10 +47,13 @@ def review_account(account, styles=None):
         for field in ("orb_complete", "blossomed"):
             if record.get(field) is not None:
                 boolean(record[field])
-        for stat, n in _pairs(record.get("latent_levels", {})):
+        if "latent_nodes" in record and "latent_levels" in record:
+            raise ValueError("潜能等级和旧格式的直接加值不能同时填写")
+        nodes = "latent_nodes" in record
+        for stat, n in _pairs(record.get("latent_nodes" if nodes else "latent_levels", {})):
             if stat not in SIX:
                 raise ValueError(f"{sid} 的潜能项未知")
-            integer(n, "潜能", 0, 100)
+            integer(n, "潜能", 0, 15 if nodes else 100)
     for k in ("skill_state", "orb_activation"):
         values = account.get(k, {})
         if not isinstance(values, dict):

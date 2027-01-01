@@ -1,5 +1,20 @@
 "use strict";
 const $=id=>document.getElementById(id);
+// Resolve beside this script even when opening a prepared copy under local/.
+const iconRoot=location.protocol==="file:"&&!location.hostname&&document.currentScript.src.startsWith("file:///")
+  ?new URL("./local/icons/",document.currentScript.src):null;
+function addPortrait(node,card){
+  const name=card.raw.image;
+  if(!iconRoot||typeof name!=="string"||!/^[A-Za-z0-9][A-Za-z0-9_]{0,95}_R[0-9]{1,2}[a-z]?_Thumbnail\.webp$/.test(name))return;
+  const picture=el("img");
+  picture.alt="";
+  picture.title=card.style;
+  picture.loading="lazy";
+  picture.className="portrait";
+  picture.addEventListener("error",()=>picture.remove(),{once:true});
+  picture.src=new URL(name,iconRoot).href;
+  node.prepend(picture);
+}
 const groups={ring:"戒指",earring:"耳环",necklace:"项链",bracelet:"手环",soul:"魂",charm:"吊饰",orb:"宝玉",chip:"芯片",module:"增幅器"};
 const caps={SS:4,SSR:4,S:10,A:20};
 const fresh=()=>({characters:{},styles:{},equipment:{},squad_sync:{},skill_state:{},orb_activation:{}});
@@ -90,6 +105,7 @@ function focusCard(card){
   document.querySelectorAll("#list tr").forEach(tr=>tr.classList.toggle("current",tr.dataset.key===selected));
   const box=$("detail");
   box.replaceChildren(el("h2",card.name),el("p",card.style));
+  addPortrait(box,card);
   const info=account.characters[card.char]??{};
   for(const [k,title,min,max] of [["level","角色等级",1,200],["reincarnation","转生次数",0,20],["title_rank","称号等级",1,15]]){
     field(box,title,number(title,info[k],min,max,v=>{
@@ -103,6 +119,31 @@ function focusCard(card){
     const sk=card.id+"|slots";
     field(box,"可用技能格",number("可用技能格",account.skill_state[sk],1,12,v=>setValue(account.skill_state,sk,v)));
     field(box,"宝珠强化",yn("宝珠强化",rec,"orb_complete"));
+    const flat=rec.latent_levels!==undefined;
+    const prop=flat?"latent_levels":"latent_nodes";
+    const fold=el("details");
+    fold.append(el("summary",flat?"潜能 · 旧存档的属性加值":"潜能 · 游戏内等级"));
+    fold.append(el("p",flat?"直接填写属性增量，不再乘二。":"每级增加 2 点基础值。未确认的属性留空。"));
+    for(const [key,title] of Object.entries({str:"力量",dex:"灵巧",con:"体力",spr:"精神",wis:"智力",luk:"运气"})){
+      field(fold,title,number("潜能"+title,rec[prop]?.[key],0,flat?100:15,v=>{
+        const levels=rec[prop]??={};
+        setValue(levels,key,v);
+        if(!Object.keys(levels).length)delete rec[prop];
+      }));
+    }
+    box.append(fold);
+    const orbList=(tables.accessories||[]).filter(item=>/^Acc\.Orb/.test(item.label)&&item.skill?.length);
+    if(orbList.length){
+      const orbs=el("details");
+      orbs.append(el("summary","已习得的宝玉技能"),el("p","按角色登记。未习得的技能需要实际装备宝玉。"));
+      for(const item of orbList){
+        const name=item.skill.map(s=>tables.zhTW?.skill?.name?.[s.label]||s.name).join("、");
+        const key=card.char+"|"+item.label;
+        field(orbs,name,select(name,[[1,"已习得"],[0,"未习得"]],account.orb_activation[key]==null?"":Number(account.orb_activation[key]),
+          v=>setValue(account.orb_activation,key,v===""?null:v==="1")));
+      }
+      box.append(orbs);
+    }
   }
   box.append(el("h3","风格自带技能"));
   for(const line of getSkills(card.raw))box.append(el("p",line));
@@ -118,11 +159,13 @@ function rowCard(card){
   tick.setAttribute("aria-label","持有 "+card.name+" "+card.style);
   cell(tr,tick);
   const who=el("button",card.name);
+  addPortrait(who,card);
   who.onclick=()=>{
     focusCard(card);
     if(matchMedia("(max-width:920px)").matches)$("detail").scrollIntoView({block:"nearest"});
   };
-  cell(tr,who).append(el("small",card.team+" · "+card.id));
+  who.append(el("small",card.team+" · "+card.id));
+  cell(tr,who);
   cell(tr,el("b",card.tier)).append(card.style);
   const lb=number(card.id+" 突破",rec.breakthrough,0,caps[card.tier],v=>setValue(rec,"breakthrough",v));
   const lv=number(card.id+" 风格等级",rec.style_level,0,200,v=>setValue(rec,"style_level",v));
@@ -143,7 +186,8 @@ function rowCard(card){
   return tr;
 }
 function copies(item){
-  return (account.equipment[item.group]||[]).filter(x=>x.item_id===item.id);
+  const buckets=item.group==="chip"?["chip","module"]:[item.group];
+  return buckets.flatMap(group=>account.equipment[group]||[]).filter(x=>x.item_id===item.id);
 }
 function rowItem(item){
   const tr=el("tr"), instances=copies(item);
@@ -250,10 +294,20 @@ function shape(t){
     return {id:r.label,char:c,team:r.team,group:r.team,name,tier:r.tier,style,search,raw:r};
   });
 }
+// Preserve the original section order and omissions: proposals bind the serialized save.
+const missingSections=new WeakMap();
+function exportAccount(){
+  const result={...account};
+  for(const key of missingSections.get(account)||[]){
+    if(!Object.keys(result[key]).length)delete result[key];
+  }
+  return result;
+}
 function checkAccount(x,available){
   if(!x?.styles||Array.isArray(x.styles)||Object.keys(x).some(k=>!Object.hasOwn(fresh(),k)))throw Error("请选择 HBR Planner 的账号文件");
-  const data={...fresh(),...x};
+  const data={...x},missing=[];
   for(const k of Object.keys(fresh())){
+    if(!Object.hasOwn(data,k)){data[k]={};missing.push(k)}
     const part=data[k];
     if(!part||typeof part!=="object"||Array.isArray(part))throw Error("存档字段错误");
     for(const id of Object.keys(part)){
@@ -262,11 +316,22 @@ function checkAccount(x,available){
   }
   for(const [id,r] of Object.entries(data.styles)){
     if(typeof r.owned!=="boolean")throw Error("持有信息无效");
+    if("latent_nodes" in r&&"latent_levels" in r)throw Error("潜能输入单位冲突");
+    for(const key of ["latent_nodes","latent_levels"]){
+      if(!(key in r))continue;
+      if(!r[key]||typeof r[key]!=="object"||Array.isArray(r[key])||
+        Object.entries(r[key]).some(([k,n])=>!["str","dex","con","spr","wis","luk"].includes(k)||
+        !Number.isInteger(n)||n<0||n>(key==="latent_nodes"?15:100)))throw Error("请核对潜能数值");
+    }
     if(available.length&&!available.some(v=>v.id===id))throw Error("存档包含资料表中没有的风格");
+  }
+  for(const [key,flag] of Object.entries(data.orb_activation)){
+    if(key.split("|").length!==2||!(flag===null||typeof flag==="boolean"))throw Error("请核对宝玉技能");
   }
   for(const [key,list] of Object.entries(data.equipment)){
     if(!Object.hasOwn(groups,key)||!Array.isArray(list)||list.some(v=>!keyOK(v.item_id)||!Number.isInteger(v.quantity)||v.quantity<0))throw Error("装备数据不合法");
   }
+  missingSections.set(data,missing);
   return data;
 }
 async function read(file){
@@ -305,7 +370,7 @@ $("input").onchange=async event=>{
 $("tables").onclick=()=>$("source").click();
 $("restore").onclick=()=>$("input").click();
 $("save").onclick=()=>{
-  const data=JSON.stringify(account,null,2)+"\n";
+  const data=JSON.stringify(exportAccount(),null,2)+"\n";
   const url=URL.createObjectURL(new Blob([data],{type:"application/json"}));
   const link=el("a");link.href=url;link.download="account.json";
   link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
@@ -317,3 +382,17 @@ document.querySelectorAll("[data-tab]").forEach(btn=>btn.onclick=()=>tab(btn.dat
 $("question").value="帮我按我现在的角色和装备，排一下《绯染天空》日服第 108 期普通和 EX 的轴。普通先打到 300 万解锁 EX，EX 拿齐单次奖励，能冲 200 万更好。大概两小时后用，按前后排站位写清楚每一步。";
 $("selectAll").onclick=()=>{$("question").focus();$("question").select()};
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+const initial=$("initial");
+if(initial){
+  try{
+    const seed=JSON.parse(initial.textContent);
+    const options=shape(seed.tables);
+    const snapshot=checkAccount(seed.account,options);
+    const items=inventory(seed.tables,snapshot);
+    tables=seed.tables;cards=options;account=snapshot;gear=items;
+    $("onboard").hidden=true;$("book").hidden=false;
+    tab("cards");
+    notify("已载入本机副本。修改后点「导出账号」，即可用新存档重新排轴。");
+  }catch(e){notify("未载入副本。"+e.message,true)}
+  initial.remove();
+}

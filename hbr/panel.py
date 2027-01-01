@@ -22,7 +22,16 @@ TYPES = dict(
 )
 ROLE_TEST = {
     "Is" + r + "()": r
-    for r in ("Attacker", "Breaker", "Blaster", "Healer", "Buffer", "Debuffer", "Defender", "Admiral")
+    for r in (
+        "Attacker",
+        "Breaker",
+        "Blaster",
+        "Healer",
+        "Buffer",
+        "Debuffer",
+        "Defender",
+        "Admiral",
+    )
 }
 
 
@@ -98,7 +107,11 @@ def owned_common(style_id, owned, *, styles):
         sources.append(sid)
         for group in s["ability_tree"]:
             for n in group["ability_list"]:
-                if not n.get("is_exclusive") and n["value_type"] == "RealNumber" and n["type"] in TYPES:
+                if (
+                    not n.get("is_exclusive")
+                    and n["value_type"] == "RealNumber"
+                    and n["type"] in TYPES
+                ):
                     flat[TYPES[n["type"]]] += n["value"][0]
         for step in s["limit_break"]["bonus_per_level"]:
             if step["step"] > record["breakthrough"]:
@@ -223,7 +236,9 @@ def equipment_from_catalog(style_id, loadout, *, styles, catalog):
                 notes.append(label + ": unmodeled effect " + e["type"])
         gems = spec.get("gems", [])
         cap = (
-            item.get("max_lv", 0) if slot in ("ring", "earring", "bracelet", "necklace", "soul") else 0
+            item.get("max_lv", 0)
+            if slot in ("ring", "earring", "bracelet", "necklace", "soul")
+            else 0
         )
         socketcap += cap
         if len(gems) > cap:
@@ -334,7 +349,12 @@ def estimate(style_id, account, styles, characters, *, all_nodes=False):
         raise ValueError("请填写角色等级和风格等级")
     level = min(200, growth["level"] + rec["style_level"])
     base = white_panel(characters[cid], level, growth.get("reincarnation"))
-    latent = rec.get("latent_levels", {})
+    if "latent_nodes" in rec and "latent_levels" in rec:
+        raise ValueError("潜能输入单位冲突")
+    nodes = rec.get("latent_nodes", {})
+    if not all(type(n) is int and 0 <= n <= 15 for n in nodes.values()):
+        raise ValueError("潜能节点等级需为 0–15")
+    latent = rec.get("latent_levels", {k: 2 * v for k, v in nodes.items()})
     if not set(latent) <= set(SIX) or not all(
         type(v) is int and 0 <= v <= 100 for v in latent.values()
     ):

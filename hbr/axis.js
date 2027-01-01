@@ -1,3 +1,7 @@
+for (const photo of Array.from(document.images)) {
+  photo.addEventListener('error', () => photo.remove(), {once:true});
+  if (photo.complete && !photo.naturalWidth) photo.remove();
+}
 const turns = document.querySelectorAll('button.turn');
 function selectTurn(button) {
   const open = button.getAttribute('aria-expanded') !== 'true';
