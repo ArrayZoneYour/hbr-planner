@@ -92,11 +92,31 @@ function cell(tr,child,title){
 function keyOK(s){
   return typeof s==="string"&&/^[A-Za-z0-9_][A-Za-z0-9_.@-]{0,115}$/.test(s)&&!s.includes("..")&&!Object.hasOwn(Object.prototype,s);
 }
+// Accept the same direct and two-branch structures as the resource ledger.
+// Both a file import and a generated page must provide the evidence themselves.
+function spendsAllSP(s){
+  if(s.passive||s.consume_type!=="Sp"||s.sp_cost!==-1)return false;
+  function direct(skill){
+    const part=skill.parts?.[0];
+    return Array.isArray(skill.parts)&&skill.parts.length===1&&part?.skill_type==="AttackBySp"
+      &&(!Object.hasOwn(part,"target_type")||part.target_type===skill.target_type)
+      &&!part.cond&&!part.hit_condition&&!part.target_condition;
+  }
+  if(direct(s))return true;
+  const p=s.parts?.[0], choices=p?.strval;
+  if(!Array.isArray(s.parts)||s.parts.length!==1||p?.skill_type!=="SkillCondition"
+      ||typeof p.cond!=="string"||!p.cond.trim()||p.target_type!==s.target_type
+      ||p.target_condition||p.hit_condition||!Array.isArray(choices)||choices.length!==2
+      ||choices[0]?.id===choices[1]?.id)return false;
+  const keys=["sp_cost","consume_type","target_type","hit_count","use_count","interval_turn"];
+  return choices.every(c=>Number.isSafeInteger(c?.id)&&c.is_strval===true&&c.passive==null&&!c.cond
+    &&keys.every(k=>s[k]!=null&&JSON.stringify(c[k])===JSON.stringify(s[k]))&&direct(c));
+}
 function getSkills(row){
   return row.skills.map(s=>{
     const unit={Sp:"SP",Ep:"EP",Token:"令牌"}[s.consume_type];
     let cost=s.passive?"被动":!unit||s.sp_cost<0?"条件消耗":s.sp_cost+" "+unit;
-    if(s.consume_type==="Sp"&&s.sp_cost===-1&&s.parts?.some(p=>p.skill_type==="AttackBySp"))cost="全部 SP";
+    if(spendsAllSP(s))cost="全部 SP";
     return (tables.zhTW?.skill?.name?.[s.label]||s.name)+" · "+cost;
   });
 }

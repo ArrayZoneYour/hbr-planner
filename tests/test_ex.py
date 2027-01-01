@@ -19,18 +19,67 @@ from hbr.panel import STATS, estimate, zero
 
 
 class LoadoutView(unittest.TestCase):
-    def test_innate_command_has_no_training_level(self):
-        fixed = dict(max_level=10, sp_cost=0, parts=[dict(growth=[0, 0])])
-        self.assertEqual(training_hint(fixed, command=True), {"source": "替代普攻 · 固定指令"})
-        self.assertEqual(training_hint(fixed), {})
-        variable = dict(fixed, parts=[dict(growth=[0, 0.01])])
-        self.assertEqual(training_hint(variable), {"level": 10})
-        self.assertEqual(training_hint(variable, early=True), {"level": 9})
-        self.assertEqual(training_hint(variable, command=True), {"source": "替代普攻 · 固定指令"})
-        nested = dict(fixed, parts=[dict(strval=[-1, variable])])
-        self.assertEqual(training_hint(nested), {"level": 10})
-        self.assertEqual(training_hint(dict(nested, max_level=1)), {})
+    def hints(self, tag, parts, *, actor="field", picks=1, attack=None, **kw):
+        raw = dict(max_level=10, use_count=-1, parts=parts) | kw
+        bound = {} if attack is None else {(actor, tag): Obj(skill=attack)}
+        return training_hint(Obj(skills={actor: {tag: raw}}, attacks=bound), actor, tag, picks)
 
+    def test_innate_command_has_no_training_level(self):
+        self.assertEqual(
+            self.hints("order", [dict(growth=[0, 0.01])]), {"source": "替代普攻 · 固定指令"}
+        )
+        self.assertEqual(self.hints("guard", [dict(growth=[0, 0])]), {})
+
+    def test_fixed_debuff_and_damage_only_growth_need_no_level(self):
+        damage = dict(skill_type="AttackSkill", growth=[0.05, 0.02])
+        for tag, kind in [("shred", "DefenseDown"), ("expose", "Fragile"), ("focus", "AttackUp")]:
+            self.assertEqual(self.hints(tag, [damage, dict(skill_type=kind, growth=[0, 0])]), {})
+        self.assertEqual(
+            self.hints("focus", [damage, dict(skill_type="MindEye", growth=[0, 0.02])]),
+            {"estimate_level": 10},
+        )
+
+    def test_estimate_uses_the_bound_branch_and_base_training_only(self):
+        growing = dict(parts=[dict(growth=[0.1, 0.2])], max_level=9)
+        fixed = dict(parts=[dict(growth=[0, 0])], max_level=9)
+        switch = [dict(skill_type="SkillSwitch", strval=[fixed, growing])]
+        self.assertEqual(self.hints("execute", switch, attack=fixed), {})
+        self.assertEqual(self.hints("execute", switch, attack=growing), {"estimate_level": 9})
+        self.assertEqual(self.hints("blast", growing["parts"]), {"estimate_level": 9})
+        self.assertEqual(self.hints("blast", growing["parts"], max_level=1), {})
+        self.assertEqual(self.hints("blast", growing["parts"], max_level=2), {})
+
+    def test_unreached_buff_and_unused_part_of_heal_curve_are_ignored(self):
+        growth = dict(skill_type="AttackUp", growth=[0.05, 0.02])
+        path = [dict(skill_type="SkillCondition", strval=[dict(parts=[]), dict(parts=[growth])])]
+        self.assertEqual(self.hints("flare", path), {})
+        self.assertEqual(self.hints("flare", path, picks=2), {"estimate_level": 10})
+        heal = [dict(skill_type="ReviveDp", growth=[0.1, 0])]
+        self.assertEqual(self.hints("recover", heal), {})
+        heal[0]["growth"][1] = 0.02
+        self.assertEqual(self.hints("recover", heal), {"estimate_level": 10})
+
+    def test_charges_and_button_presses_are_separate(self):
+        fixed = dict(skill_type="Funnel", growth=[0, 0])
+        limited = dict(actor="rush", picks=2, use_count=[4, 5, 6])
+        self.assertEqual(
+            self.hints("barrage", [fixed], **limited),
+            {"usage": "预留 4 次", "repeat": "选 2 次，满盾自动连发"},
+        )
+        self.assertEqual(self.hints("warm", [], **limited), {"usage": "预留 2 次"})
+        self.assertEqual(self.hints("warm", [], use_count=[-2]), {"usage": "预留 1 次"})
+        self.assertEqual(self.hints("zone", [], use_count=-1), {})
+
+    def test_only_a_proven_full_morale_waiver_is_free(self):
+        for tag, condition, expected in [
+            ("zone", "MoraleLevel() >= 10", "士气 10 不扣次数"),
+            ("zone", "OtherCondition()", "选 1 次"),
+            ("guard", "MoraleLevel()>=10", "选 1 次"),
+            ("zone", "", "预留 1 次"),
+        ]:
+            self.assertEqual(
+                self.hints(tag, [], use_count=[4, 5], iuc_cond=condition), {"usage": expected}
+            )
 
     def test_equipped_and_learned_orbs_are_distinct(self):
         source = Obj(

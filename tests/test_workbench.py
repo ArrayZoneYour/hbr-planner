@@ -4,6 +4,8 @@ import contextlib
 import copy
 import io
 import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +15,7 @@ from hbr import workbench
 from hbr.__main__ import EXAMPLES, parser, run
 from hbr.account import review_account
 from hbr.files import load, pretty, write
+from hbr.loadout import all_sp_attack
 
 
 class PublishedInputs(unittest.TestCase):
@@ -44,6 +47,69 @@ class PublishedInputs(unittest.TestCase):
         for args in ([], ["--blank", "--starter"], ["--starter", "--account", "anything"]):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 parser().parse_args(["workbench", "--data", "db", "--out", "page.html", *args])
+
+
+class SkillPreview(unittest.TestCase):
+    @staticmethod
+    def samples():
+        leaf = dict(
+            label="Leaf", name="Attack", sp_cost=-1, consume_type="Sp", target_type="Single",
+            hit_count=3, interval_turn=0, use_count=[3, 4],
+            parts=[dict(skill_type="AttackBySp", target_type="Single", power=[900, 1800])],
+        )
+        left = dict(leaf, id=10, is_strval=True, desc="Not needed in the editor")
+        right = dict(leaf, id=11, is_strval=True)
+
+        def fork(a, b):
+            part = dict(
+                skill_type="SkillCondition", cond="IsCharging()", target_type="Single",
+                strval=[a, b],
+            )
+            return dict(leaf, parts=[part])
+
+        return [
+            leaf, fork(left, right), fork(left, None), fork(right, right),
+            fork(left, dict(right, consume_type="Ep")), fork(left, dict(right, sp_cost=0)),
+            fork(left, dict(right, interval_turn=3)), fork(left, dict(right, hit_count=2)),
+            fork(left, dict(right, passive={"timing": "OnBattleStart"})),
+            fork(left, dict(right, use_count=[1, 2])), fork(left, dict(right, cond="Other()")),
+            fork(left, dict(right, parts=[dict(skill_type="AttackSkill")])),
+            fork(left, dict(right, parts=[dict(skill_type="AttackBySp", cond="Other()")])),
+            dict(leaf, consume_type="Token"), dict(leaf, consume_type="Ep", sp_cost=2),
+            dict(leaf, sp_cost=0), dict(leaf, sp_cost=7), dict(leaf, passive={"timing": "Start"}),
+        ]
+
+    def test_project_only_cost_evidence(self):
+        rows = self.samples()
+        slim = workbench.card({"skills": rows})["skills"]
+        self.assertNotIn("parts", slim[-3])
+        self.assertNotIn("Not needed", pretty(slim))
+        self.assertNotIn("power", pretty(slim))
+        self.assertTrue(all_sp_attack(slim[0]))
+        self.assertTrue(all_sp_attack(slim[1]))
+        self.assertFalse(any(all_sp_attack(r) for r in slim[2:-4]))
+        self.assertEqual(rows, self.samples())
+
+    @unittest.skipUnless(shutil.which("node"), "Node is optional for the browser comparison")
+    def test_cost_labels_agree_for_import_and_prepared_page(self):
+        rows = self.samples()
+        slim = workbench.card({"skills": rows})["skills"]
+        script = (EXAMPLES.parent / "workbench.js").read_text(encoding="utf-8")
+        fragment = script[script.index("function spendsAllSP("):script.index("function focusCard(")]
+        source = (
+            '"use strict"; const tables={};\n' + fragment
+            + 'const rows=JSON.parse(require("node:fs").readFileSync(0,"utf8"));\n'
+            + 'console.log(JSON.stringify(rows.map(skills=>getSkills({skills}))));'
+        )
+        result = subprocess.run(
+            ["node", "-e", source], input=pretty([rows, slim]), capture_output=True, check=True,
+            encoding="utf-8",
+        )
+        direct, prepared = json.loads(result.stdout)
+        self.assertEqual(direct, prepared)
+        self.assertEqual([v.split(" · ")[-1] for v in direct[-4:]], ["2 EP", "0 SP", "7 SP", "被动"])
+        for value, raw in zip(direct[:-4], rows[:-4], strict=True):
+            self.assertEqual(value.split(" · ")[-1], "全部 SP" if all_sp_attack(raw) else "条件消耗")
 
 
 class LocalRoster(unittest.TestCase):

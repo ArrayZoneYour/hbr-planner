@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from math import exp, floor
 
-from .ex_flow import ATTACK
+from .ex_flow import ATTACK, casts
 from .ex_roles import JOBS, branches, in_element, part, parts, passives
 from .mechanics import buff, skill_power
 from .score import calculator
@@ -367,7 +367,7 @@ class Combat:
                 sk = self.apply(row, a, tag)
                 if tag not in ATTACK | {"special"}:
                     continue
-                for cast in range(2 if a == "rush" else 1):
+                for cast in range(casts(a, tag)):
                     if self.target.hp <= 0:
                         break
                     delayed = (

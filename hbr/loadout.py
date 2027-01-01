@@ -4,7 +4,7 @@ import re
 from collections import Counter
 
 from .account import review_account
-from .cost import resource_limits, self_points
+from .cost import resource_limits, self_points, sp_rules
 from .files import integer, keys, label, text
 from .panel import charm_slot, item_slot
 
@@ -116,14 +116,61 @@ def extra_unlock(card, key):
     return None
 
 
+def all_sp_attack(raw):
+    """Validate the shared cost, never infer the selected branch or its damage."""
+
+    def direct(skill):
+        parts = skill.get("parts")
+        return (
+            isinstance(parts, list)
+            and len(parts) == 1
+            and isinstance(parts[0], dict)
+            and parts[0].get("skill_type") == "AttackBySp"
+            and parts[0].get("target_type", skill["target_type"]) == skill["target_type"]
+            and not any(parts[0].get(k) for k in ("cond", "target_condition", "hit_condition"))
+        )
+
+    if raw.get("consume_type") != "Sp" or raw.get("sp_cost") != -1:
+        return False
+    if direct(raw):
+        return True
+    parts = raw.get("parts")
+    if not isinstance(parts, list) or len(parts) != 1 or not isinstance(parts[0], dict):
+        return False
+    part = parts[0]
+    choices = part.get("strval")
+    if (
+        part.get("skill_type") != "SkillCondition"
+        or not isinstance(part.get("cond"), str)
+        or not part["cond"].strip()
+        or part.get("target_type") != raw["target_type"]
+        or part.get("target_condition")
+        or part.get("hit_condition")
+        or not isinstance(choices, list)
+        or len(choices) != 2
+    ):
+        return False
+    shared = ("sp_cost", "consume_type", "target_type", "hit_count", "use_count", "interval_turn")
+    if any(not isinstance(c, dict) or type(c.get("id")) is not int for c in choices):
+        return False
+    if choices[0]["id"] == choices[1]["id"]:
+        return False
+    return all(
+        choice.get("is_strval") is True
+        and choice.get("passive") is None
+        and not choice.get("cond")
+        and all(choice.get(k) == raw[k] for k in shared)
+        and direct(choice)
+        for choice in choices
+    )
+
+
 def _check_raw(sid, key, sk, raw, card, breakthrough):
     resource = sk.get("resource", "sp")
     if raw.get("passive") is not None or raw.get("consume_type") != {"ep": "Ep", "sp": "Sp"}[resource]:
         raise ValueError(f"{sid} {key} 需核对主动技能及资源类型")
     if sk["cost"] == "all":
-        if raw["sp_cost"] != -1 or not any(
-            p.get("skill_type") == "AttackBySp" for p in raw.get("parts", [])
-        ):
+        if not all_sp_attack(raw):
             raise ValueError(f"{sid} {key} 没有全 SP 攻击依据")
     elif sk["cost"] != raw["sp_cost"]:
         raise ValueError(f"{sid} {key} 原始 {resource.upper()} 应为 {raw['sp_cost']}")
@@ -171,6 +218,11 @@ def _check_raw(sid, key, sk, raw, card, breakthrough):
 
 
 def check_party(plan, account, catalog=None):
+    """Keep the public inventory return value while also checking the SP rules."""
+    return checked_loadout(plan, account, catalog)[0]
+
+
+def checked_loadout(plan, account, catalog=None):
     stock = review_account(account, catalog.styles if catalog else None)
     roster = plan["members"]
     if not isinstance(roster, dict) or len(roster) != 6:
@@ -295,7 +347,8 @@ def check_party(plan, account, catalog=None):
                 if r["to"] not in ("self", "target", "others", "front", "all"):
                     raise ValueError("回复对象未知")
                 integer(r["value"], "SP 回复", 1, 99)
-                integer(r.get("cap", 20), "回复上限", 1, 99)
+                if "cap" in r:
+                    integer(r["cap"], "回复上限", 1, 99)
             if catalog:
                 raw = _check_source(catalog, account, member, key, roots, orbs)
                 _check_raw(sid, key, sk, raw, catalog.styles[sid], owned["breakthrough"])
@@ -304,4 +357,5 @@ def check_party(plan, account, catalog=None):
     for key, n in gear_used.items():
         if stock[key] < n:
             raise ValueError(f"装备 {key} 需要 {n} 件，仅有 {stock[key]} 件")
-    return gear_used
+    caps, fees = sp_rules(roster, catalog)
+    return gear_used, caps, fees

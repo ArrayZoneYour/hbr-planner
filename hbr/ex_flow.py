@@ -156,6 +156,11 @@ def limit(sk):
     return max(map(abs, n)) if isinstance(n, list) else (999 if n == -1 else n)
 
 
+def casts(actor, tag):
+    """Full-DP rush is selected once but plays the attack twice."""
+    return 2 if actor == "rush" and tag in ATTACK else 1
+
+
 def hits(tag, sk):
     if tag not in ATTACK:
         return 0
@@ -434,7 +439,7 @@ class Flow:
             if before[a] < fee:
                 raise ValueError(f'{a} 的 {sk["label"]} 选招时仅有 {before[a]} SP，需要 {fee}')
             key = (a, tag)
-            state.used[key] += 2 if a == "rush" and tag in ATTACK else 1
+            state.used[key] += casts(a, tag)
             if state.used[key] > limit(sk) or state.turn - state.last.get(key, -999) < sk.get(
                 "interval_turn", 0
             ):

@@ -327,6 +327,23 @@ class Demo(unittest.TestCase):
         self.rows[2]["actions"]["a"] = "guard"
         self.fails("冷却")
 
+    def test_generic_page_counts_actual_selections_per_character(self):
+        from hbr.view import guide
+
+        self.actors["a"]["skills"]["guard"]["uses"] = 6
+        self.actors["b"]["sp"] = 12
+        self.rows[2]["actions"]["a"] = {"skill": "guard"}
+        self.actors["b"]["skills"]["guard"] = copy.deepcopy(self.actors["a"]["skills"]["guard"])
+        self.rows[2]["actions"]["b"] = "guard"
+        report = self.run_plan()
+        a, b, *_ = guide(self.plan, report)["members"]
+        self.assertEqual(a["skills"]["guard"]["usage"], "选 2 次")
+        self.assertEqual(b["skills"]["guard"]["usage"], "选 1 次")
+        html = page(self.plan, report)
+        self.assertIn("列阵<small>选 2 次</small>", html)
+        self.assertNotIn("预留 6 次", html)
+        self.assertNotIn("估算 Lv.", html)
+
     def test_use_cap(self):
         self.actors["a"]["skills"]["guard"]["uses"] = 1
         self.rows[2]["actions"]["a"] = "guard"

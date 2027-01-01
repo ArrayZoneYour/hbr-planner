@@ -3,8 +3,8 @@
 from dataclasses import asdict
 
 from .ex_damage import Combat, Scenario
-from .ex_flow import ATTACK, EXTRA, PASSIVE, gives_status, hits, limit
-from .ex_roles import JOBS
+from .ex_flow import ATTACK, EXTRA, PASSIVE, casts, gives_status, hits, limit
+from .ex_roles import JOBS, branches
 from .ex_search import scenario_grid
 from .render import render
 from .replay import replay
@@ -228,23 +228,48 @@ def skill_source(c, armory, build, key):
     return ""
 
 
-def training_hint(raw, *, command=False, early=False):
-    """Return presentation metadata only. A ceiling is not the player's skill level."""
-    if command:
+def training_hint(flow, actor, tag, selections):
+    """Only report levels actually applied in the base scenario, on the chosen paths."""
+    if tag == "order":
         return {"source": "替代普攻 · 固定指令"}
-    top = raw["max_level"]
-    if top > 1 and grows(raw):
-        return {"level": max(1, top - int(early))}
-    return {}
+    raw = flow.skills[actor][tag]
+    hint = {}
+    if limit(raw) < 999:
+        condition = (raw.get("iuc_cond") or "").replace(" ", "")
+        # Flow.fee has already required 10 morale before each zone selection.
+        if tag == "zone" and condition == "MoraleLevel()>=10":
+            hint["usage"] = "士气 10 不扣次数"
+        elif condition:
+            hint["usage"] = f"选 {selections} 次"
+        else:
+            count = casts(actor, tag) * selections
+            hint["usage"] = f"预留 {count} 次"
+            if count != selections:
+                hint["repeat"] = f"选 {selections} 次，满盾自动连发"
 
-
-def grows(row):
-    for part in row.get("parts", ()):
-        if any(part.get("growth") or ()):
-            return True
-        if any(isinstance(sub, dict) and grows(sub) for sub in part.get("strval") or ()):
-            return True
-    return False
+    attack = flow.attacks.get((actor, tag))
+    row = attack.skill if attack else raw
+    level = None
+    if tag in ("execute", "blast"):
+        if any(row["parts"][0].get("growth") or ()):
+            level = row["max_level"] - int(tag == "blast")
+    elif tag == "recover":
+        # Flow.play uses only the upper, wisdom-capped end of the recovery curve.
+        if any(p["growth"][1] for p in row["parts"] if p["skill_type"] == "ReviveDp"):
+            level = raw["max_level"]
+    elif tag in ("cheer", "focus", "flare", "eye", "barrage"):
+        # Match Combat.boost. Attack growth alone does not scale the support effect.
+        stages = branches(raw)[:selections] if tag == "flare" else [row]
+        if any(
+            any(p.get("growth") or ())
+            for stage in stages
+            for p in stage["parts"]
+            if p["skill_type"] in ("AttackUp", "MindEye")
+        ):
+            level = raw["max_level"]
+    if level and level > 1:
+        hint["estimate_level"] = level
+    return hint
 
 
 def build_page(c, flow, plan, ledger, analysis, *, armory, credit=""):
@@ -260,8 +285,8 @@ def build_page(c, flow, plan, ledger, analysis, *, armory, credit=""):
         f"模拟 {peaks[0]/10000:.2f}–{peaks[1]/10000:.2f} 万分。点回合看 SP、OD 和敌方行动。"
     )
     display["setup"] = (
-        "属性切暗。技能按首次使用排列，列基础消耗与建议训练等级，指挥官的格数含固定指令。"
-        "宝珠未注明时按满训，未填潜能不计。"
+        "属性切暗。技能按首次使用排列，显示基础 SP 和全程需预留的次数（含自动连发）。"
+        "标出的等级仅供估分，未测最低等级。指挥行动占固定格。"
     )
     for m, (j, b) in zip(display["members"], flow.kits.items(), strict=True):
         support = c.style(b.sub)
@@ -274,14 +299,14 @@ def build_page(c, flow, plan, ledger, analysis, *, armory, credit=""):
         m["style"] += f" · {b.profile.lb} 突"
         for key, skill in (m["skills"] | m["passives"]).items():
             skill["source"] = skill_source(c, armory, b, key)
-        for key, skill in m["skills"].items():
-            skill.update(
-                training_hint(
-                    c.skills[key],
-                    command=key == flow.skills["tempo"]["order"]["label"],
-                    early=key == flow.skills["recruit"]["blast"]["label"],
-                )
-            )
+        for tag, raw in flow.skills[j].items():
+            key = raw["label"]
+            if key not in m["skills"]:
+                continue
+            skill = m["skills"][key]
+            skill.update(training_hint(flow, j, tag, skill["selections"]))
+            if "repeat" in skill:
+                skill["source"] = " · ".join(filter(None, (skill["source"], skill["repeat"])))
         m["gear"] = equipment_view(c, armory.items, b.refs, samples=armory.samples)
         m["stats"] = {"DP": b.initial_dp, **{STAT_NAMES[k]: b.panel[k] for k in SIX}}
     display["score"] = [

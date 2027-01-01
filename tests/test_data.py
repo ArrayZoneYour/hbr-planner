@@ -383,6 +383,249 @@ class CatalogCase(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "常驻被动"):
             replay(self.plan, self.account, self.c)
 
+    def attach_boost(self, extra=0):
+        (self.root / "define_values.json").write_text(
+            pretty({"HIGH_BOOST_INCREASE_SP": extra}), encoding="utf-8"
+        )
+        raw = dict(
+            label="teamBoost",
+            id=400,
+            is_restricted=1,
+            passive=dict(timing="OnFirstBattleStart", condition="", activ_rate=0, limit=0),
+            parts=[
+                dict(
+                    skill_type=k,
+                    target_type="AllyAll",
+                    effect={"exitCond": "Eternal"},
+                    power=[v, 0],
+                    cond="",
+                    hit_condition="",
+                    target_condition="",
+                )
+                for k, v in (("HighBoost", 1.8), ("SpLimitOverwrite", 30.0))
+            ],
+        )
+        self.c.skills["teamBoost"] = raw
+        self.c.styles["F"]["skills"].append(raw)
+        self.plan["members"]["F"]["passive"] = ["teamBoost"]
+        return raw
+
+    def test_team_boost_zero_fee_and_caps(self):
+        self.attach_boost()
+        members = self.plan["members"]
+        members["A"].update(reduction=1, highboost=True, sp=1)
+        members["B"].update(sp=29, sp_cap=30)
+        self.plan["rows"][0]["before"] = [dict(reason="Opening", sp={"B": 3, "F": 20})]
+        saved = copy.deepcopy(self.plan)
+        first = replay(self.plan, self.account, self.c)["history"][0]
+        self.assertEqual(first["costs"], {"A": 1, "B": 2, "C": 2})
+        self.assertEqual((first["before"]["B"], first["before"]["F"]), (30, 23))
+        self.assertIn("define_values", self.c.hashes)
+        self.assertEqual(saved, self.plan)
+        members["A"]["sp"] = 0
+        with self.assertRaisesRegex(ValueError, "需 1 SP"):
+            replay(self.plan, self.account, self.c)
+
+    def test_team_cap_applies_to_refunds_and_turns_not_od(self):
+        self.attach_boost()
+        members = self.plan["members"]
+        members["D"]["sp"] = 29
+        members["F"]["sp"] = 19
+        members["B"]["skills"]["sB"]["refund"] = dict(to="all", value=3)
+        self.plan["rows"][0]["enemy"] = {"name": "Wait"}
+        row = dict(turn=2, seats=self.roster, actions={k: "normal" for k in "ABC"})
+        self.plan["initial_od"] = 10000
+        self.plan["rows"].extend([dict(row, phase="od", open=1), dict(row, phase="natural")])
+        t1, od, t2 = replay(self.plan, self.account, self.c)["history"]
+        self.assertEqual((t1["after"]["D"], t1["after"]["F"]), (30, 22))
+        self.assertEqual((od["before"]["D"], od["before"]["F"]), (35, 29))
+        self.assertEqual(t2["before"]["D"], 35)
+
+    def test_team_boost_old_fee_is_not_a_refund(self):
+        self.attach_boost(2)
+        row = self.plan["rows"][0]
+        with self.assertRaisesRegex(ValueError, "需 4 SP"):
+            replay(self.plan, self.account, self.c)
+        row["actions"]["A"] = {"skill": "sA", "resolved": 1, "reason": "Choice"}
+        row["actions"]["B"] = {"skill": "sB", "resolved": 0, "reason": "Free"}
+        row["actions"]["C"] = "normal"
+        self.plan["members"]["B"]["reduction"] = 1
+        self.plan["members"]["C"]["reduction"] = 1
+        costs = replay(self.plan, self.account, self.c)["history"][0]["costs"]
+        self.assertEqual(costs, {"A": 3, "B": 0, "C": 0})
+        self.plan["members"]["A"]["reduction"] = 1
+        with self.assertRaisesRegex(ValueError, "先后"):
+            replay(self.plan, self.account, self.c)
+
+    def test_team_boost_ep_and_total_sp_unaffected(self):
+        self.attach_boost(2)
+        members = self.plan["members"]
+        members["A"].update(ep=dict(start=2, cap=5), sp=1)
+        members["A"]["skills"]["sA"]["resource"] = "ep"
+        self.c.skills["sA"]["consume_type"] = "Ep"
+        members["B"]["skills"]["sB"]["cost"] = "all"
+        self.c.skills["sB"].update(sp_cost=-1, parts=[dict(skill_type="AttackBySp")])
+        members["C"]["skills"]["sC"]["cost"] = 0
+        self.c.skills["sC"]["sp_cost"] = 0
+        row = replay(self.plan, self.account, self.c)["history"][0]
+        self.assertEqual(row["costs"], {"A": 0, "B": 3, "C": 0})
+        self.assertEqual((row["after"]["A"], row["ep_after"]["A"]), (1, 0))
+
+    def test_team_boost_source_and_explicit_assertions(self):
+        self.attach_boost()
+        members = self.plan["members"]
+        for field, value in (("highboost", False), ("sp_cap", 20), ("sp_cap", 31)):
+            members["A"][field] = value
+            with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, "常驻被动"):
+                replay(self.plan, self.account, self.c)
+            del members["A"][field]
+        del members["F"]["passive"]
+        (self.root / "define_values.json").unlink()
+        self.plan["rows"][0]["before"] = [dict(reason="Opening", sp={"A": 25})]
+        self.assertEqual(replay(self.plan, self.account, self.c)["history"][0]["before"]["A"], 20)
+        members["A"]["highboost"] = True
+        with self.assertRaisesRegex(ValueError, "实际携带"):
+            replay(self.plan, self.account, self.c)
+        members["A"]["passive"] = ["teamBoost"]
+        with self.assertRaisesRegex(ValueError, "技能来源"):
+            replay(self.plan, self.account, self.c)
+
+    def test_team_boost_slot_and_personal_passive(self):
+        self.attach_boost()
+        self.account["skill_state"] = {"F|slots": 1}
+        with self.assertRaisesRegex(ValueError, "技能格"):
+            replay(self.plan, self.account, self.c)
+        del self.account["skill_state"]
+        del self.plan["members"]["F"]["passive"]
+        self.c.styles["A"]["passives"] = [
+            dict(
+                timing="OnFirstBattleStart",
+                parts=[
+                    dict(
+                        skill_type="SpLimitOverwrite",
+                        target_type="Self",
+                        effect={"exitCond": "Eternal"},
+                        power=[30, 0],
+                    )
+                ],
+            )
+        ]
+        self.plan["rows"][0]["before"] = [dict(reason="Opening", sp={"A": 29, "B": 29})]
+        row = replay(self.plan, self.account, self.c)["history"][0]
+        self.assertEqual((row["before"]["A"], row["before"]["B"]), (30, 20))
+
+    def test_team_boost_rejects_unknown_rules(self):
+        self.attach_boost()
+        path = self.root / "define_values.json"
+        path.unlink()
+        unknown = [{"HIGH_BOOST_INCREASE_SP": v} for v in (1, False, "0", 2.0, -2, None)]
+        for data in (None, {}, [], *unknown):
+            if data is not None:
+                path.write_text(pretty(data), encoding="utf-8")
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, "define_values|HIGH_BOOST"):
+                replay(self.plan, self.account, self.c)
+
+    def test_team_boost_rejects_partial_effects(self):
+        raw = self.attach_boost()
+        a, b = raw["parts"]
+        for target, key, val in (
+            (raw["passive"], "timing", "OnEveryTurn"),
+            (raw["passive"], "condition", "IsFront()"),
+            (raw["passive"], "activ_rate", 50),
+            (raw["passive"], "limit", 1),
+            (a["effect"], "exitCond", "OverDriveEnd"),
+            (b, "target_type", "Self"),
+            (b, "power", [40, 0]),
+            (a, "target_condition", "IsFront()"),
+            (b, "cond", "IsFront()"),
+            (raw, "parts", [a, b, b]),
+            (raw, "parts", [b]),
+            (raw, "parts", [a]),
+        ):
+            old, target[key] = target[key], val
+            with self.subTest(key=key, value=val), self.assertRaisesRegex(ValueError, "高阶增强"):
+                replay(self.plan, self.account, self.c)
+            target[key] = old
+
+    def conditional_all_sp(self):
+        raw = self.c.skills["sA"]
+        raw["use_count"] = [1, 2]
+        raw["sp_cost"] = -1
+        self.plan["members"]["A"]["skills"]["sA"].update(cost="all", uses=2)
+        branches = [
+            dict(
+                raw,
+                id=200 + i,
+                label=f"branch{i}",
+                is_strval=True,
+                parts=[dict(skill_type="AttackBySp", target_type="Single", power=[i + 1, i + 2])],
+            )
+            for i in range(2)
+        ]
+        raw["parts"] = [
+            dict(
+                skill_type="SkillCondition", cond="IsCharging()", target_type="Single", strval=branches
+            )
+        ]
+        return raw["parts"][0]
+
+    def test_both_branches_spend_execution_balance(self):
+        self.conditional_all_sp()
+        self.plan["members"]["A"].update(sp=1, reduction=1)
+        self.plan["members"]["B"]["skills"]["sB"].update(hits=0, refund=dict(to="all", value=3))
+        history = replay(self.plan, self.account, self.c)["history"]
+        self.assertEqual(history[0]["before"]["A"], 1)
+        self.assertEqual(history[0]["costs"]["A"], 4)
+        self.assertEqual(history[0]["after"]["A"], 0)
+        self.plan["members"]["A"]["sp"] = 0
+        with self.assertRaisesRegex(ValueError, "正余额"):
+            replay(self.plan, self.account, self.c)
+        self.plan["members"]["A"]["sp"] = 1
+        self.plan["rows"][0]["actions"]["A"] = dict(skill="sA", resolved=0, reason="Free")
+        with self.assertRaisesRegex(ValueError, "不能改费"):
+            replay(self.plan, self.account, self.c)
+
+    def test_conditional_all_sp_requires_both_branches(self):
+        part = self.conditional_all_sp()
+        a, b = part["strval"]
+        for target, key, value in (
+            (part, "strval", [a]),
+            (part, "strval", [a, a]),
+            (part, "strval", [a, b, b]),
+            (part, "strval", [a, -1]),
+            (part, "cond", ""),
+            (part, "skill_type", "Other"),
+            (part, "target_type", "All"),
+            (a, "consume_type", "Ep"),
+            (b, "consume_type", "Token"),
+            (a, "sp_cost", 0),
+            (b, "sp_cost", 8),
+            (a, "parts", []),
+            (b, "parts", [dict(skill_type="AttackSkill")]),
+            (b, "parts", [*b["parts"], dict(skill_type="SkillCondition")]),
+            (b, "target_type", "All"),
+            (a, "hit_count", 3),
+            (a, "use_count", 1),
+            (b, "interval_turn", 5),
+            (a, "is_strval", False),
+            (a["parts"][0], "target_type", "Self"),
+        ):
+            previous, target[key] = target[key], value
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, "全 SP"):
+                replay(self.plan, self.account, self.c)
+            target[key] = previous
+
+    def test_conditional_all_sp_does_not_override_training_or_style(self):
+        self.conditional_all_sp()
+        member = self.plan["members"]["A"]
+        member["skills"]["sA"]["uses"] = 3
+        with self.assertRaisesRegex(ValueError, "次数上限"):
+            replay(self.plan, self.account, self.c)
+        member["skills"]["sA"]["uses"] = 1
+        member["style"] = "G"
+        with self.assertRaisesRegex(ValueError, "技能来源"):
+            replay(self.plan, self.account, self.c)
+
     def test_all_sp_raw_and_ordinary_restrictions(self):
         self.plan["members"]["A"]["skills"]["sA"]["cost"] = "all"
         with self.assertRaisesRegex(ValueError, "全 SP"):

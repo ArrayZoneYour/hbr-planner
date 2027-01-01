@@ -105,9 +105,14 @@ def spell_list(member):
     rows = []
     for sk in member["skills"].values():
         kind = sk["kind"] if sk["kind"] in KINDS else "ordinary"
-        lv = f'<small>Lv.{escape(str(sk["level"]))}</small>' if "level" in sk else ""
+        hints = []
+        if sk.get("usage"):
+            hints.append(escape(sk["usage"]))
+        if "estimate_level" in sk:
+            hints.append(f'估算 Lv.{escape(str(sk["estimate_level"]))}')
+        notes = "".join(f"<small>{hint}</small>" for hint in hints)
         rows.append(
-            f'<div class="spell {kind}"><span>{escape(sk["name"])}{lv}{source_hint(sk)}</span>'
+            f'<div class="spell {kind}"><span>{escape(sk["name"])}{notes}{source_hint(sk)}</span>'
             f'<em>{escape(sk["price"])}</em></div>'
         )
     return "".join(rows) or '<span class="no-item">普攻</span>'

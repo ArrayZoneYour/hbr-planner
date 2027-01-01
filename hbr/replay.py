@@ -4,7 +4,7 @@ from collections import Counter
 
 from .cost import effective_cost
 from .files import integer, keys, label, text
-from .loadout import check_party
+from .loadout import checked_loadout
 from .mechanics import hit_points
 from .score import calculator, encounter
 
@@ -141,7 +141,7 @@ def replay(plan, account, catalog=None):
         raise ValueError("请列出开场和触发假设")
     for note in plan["assumptions"]:
         text(note, "条件", 400)
-    stock = check_party(plan, account, catalog)
+    stock, sp_cap, surcharge = checked_loadout(plan, account, catalog)
     limit, point, status_points, od_sp, steps, fight, synced, sync = derive_rules(
         plan, account, catalog
     )
@@ -158,7 +158,6 @@ def replay(plan, account, catalog=None):
             raise ValueError("此模型只支持六人同属性的超越")
         exceed = 90
     sp = {a: m["sp"] for a, m in people.items()}
-    sp_cap = {a: m.get("sp_cap", 20) for a, m in people.items()}
     ep_info = {a: m["ep"] for a, m in people.items() if "ep" in m}
     ep = {a: info["start"] for a, info in ep_info.items()}
     dp = {a: m["dp"] for a, m in people.items() if "dp" in m}
@@ -297,7 +296,8 @@ def replay(plan, account, catalog=None):
                     fee = effective_cost(
                         skill["cost"],
                         reduction=max(people[a].get("reduction", 0), int(a in synced)),
-                        highboost=people[a].get("highboost", False),
+                        highboost=surcharge[a] is not None,
+                        surcharge=surcharge[a],
                         resolved_sp=cmd.get("resolved"),
                     )
                 if before[a] < fee:

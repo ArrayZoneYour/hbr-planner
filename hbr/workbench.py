@@ -14,13 +14,38 @@ def subset(row, fields):
     return {key: row[key] for key in fields.split() if key in row}
 
 
+def cost_evidence(skill):
+    """Project only one conditional layer, with no descriptions or combat payloads."""
+    fields = "sp_cost consume_type target_type hit_count use_count interval_turn"
+    part_keys = "skill_type target_type cond hit_condition target_condition"
+    evidence = subset(skill, fields)
+    evidence["parts"] = []
+    for part in skill.get("parts", []):
+        row = subset(part, part_keys)
+        if part.get("skill_type") == "SkillCondition":
+            choices = part.get("strval")
+            if isinstance(choices, list) and len(choices) == 2:
+                row["strval"] = []
+                for choice in choices:
+                    if not isinstance(choice, dict):
+                        continue
+                    child = subset(choice, fields + " id is_strval cond")
+                    if choice.get("passive") is not None:
+                        child["passive"] = True
+                    child["parts"] = [subset(p, part_keys) for p in choice.get("parts", [])]
+                    row["strval"].append(child)
+        evidence["parts"].append(row)
+    return evidence
+
+
 def card(row):
     result = subset(row, "label chara_label chara name tier team role elements")
     result["image"] = thumbnail_name(row)
     result["skills"] = []
     for skill in row["skills"]:
         entry = subset(skill, "label name passive sp_cost consume_type")
-        entry["parts"] = [subset(p, "skill_type") for p in skill.get("parts", [])]
+        if skill.get("consume_type") == "Sp" and skill.get("sp_cost") == -1:
+            entry.update(cost_evidence(skill))
         result["skills"].append(entry)
     return result
 

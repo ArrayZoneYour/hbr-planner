@@ -108,7 +108,12 @@ def guide(plan, report, catalog=None, *, armory=None):
     demo = report["kind"] == "demo"
     team = []
     gear = catalog.gear() if catalog and armory is None else None
-    for m in people.values():
+    selections = Counter(
+        (actor, move if isinstance(move, str) else move["skill"])
+        for row in plan["rows"]
+        for actor, move in row["actions"].items()
+    )
+    for actor, m in people.items():
         style = catalog.style(m["style"])["style"] if catalog else m["style"]
         spells = {}
         for key, sk in m["skills"].items():
@@ -116,6 +121,11 @@ def guide(plan, report, catalog=None, *, armory=None):
             spells[key] = dict(
                 name=sk["name"], kind=sk["kind"], price=sk.get("resource", "sp").upper() + " " + cost
             )
+            n = selections[actor, key]
+            spells[key]["selections"] = n
+            if n and "uses" in sk:
+                # A generic proposal does not establish free casts or automatic repeats.
+                spells[key]["usage"] = f"选 {n} 次"
         passive = {
             k: dict(name=catalog.skill(k)["name"] if catalog else k) for k in m.get("passive", [])
         }
