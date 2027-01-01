@@ -82,13 +82,17 @@ def parser():
     choice.add_argument("--target", type=int)
     choice.add_argument("--damage", type=int)
     for verb, desc in [
-        ("solve-ex", "用山胁「超级大爆炸」暗超越打法搜索单体 EX"),
+        ("solve-ex", "按敌方弱点和持有风格选队，并尝试已支持的 EX 模拟"),
         ("verify-ex", "只读 EX 动作提案，重新配表、复算资源与伤害"),
     ]:
         q = command(verb, desc, "data", "account", "event", "out")
         q.add_argument("--rule", help="本半期挑战字母，默认全能力规则中加分最高者")
         q.add_argument("--target", type=int, help="默认取 EX 非循环最高奖励")
         if verb == "solve-ex":
+            q.add_argument(
+                "--teams-only", action="store_true",
+                help="只找六人候选和单动伤害门槛，不做战斗模拟",
+            )
             q.add_argument(
                 "--optimize",
                 action="store_true",
@@ -239,6 +243,11 @@ def main():
     try:
         result = run(a)
         sys.stdout.write(pretty(result))
+        if a.cmd == "solve-ex" and not result["simulated"]:
+            if a.teams_only and result["candidate_count"]:
+                return 0
+            print("未完成 ·", result["note"], result["teams"], file=sys.stderr)
+            return 2
         if a.cmd in ("solve-ex", "verify-ex") and not result["meets_target"]:
             return 3
     except (

@@ -4,6 +4,7 @@ from collections import Counter
 from itertools import islice
 from pathlib import Path
 
+from . import ex_candidates
 from .ex_flow import PASSIVE, Flow
 from .ex_gear import Armory
 from .ex_report import build_page, measure, resource_check
@@ -17,7 +18,32 @@ from .score import encounter
 FORMAT = "hbr-ex-actions-v1"
 
 
+class NoRoute(ValueError):
+    """This model had no usable team or actions. Other teams are still candidates."""
+
+
 class Problem:
+    """Strict model for an existing single-target burst proposal, not a team filter."""
+
+    @staticmethod
+    def applicable(catalog, account, report):
+        """Cheap dispatch test. Full skill, passive and loadout checks remain mandatory."""
+        weak = report["weaknesses"]
+        if len(weak) != 1 or "Dark" not in weak[0]:
+            return False
+        if report["rule_type"] != "RefParamUp":
+            return False
+        cards = [
+            catalog.styles[sid] for sid, rec in account["styles"].items()
+            if rec["owned"] and rec.get("breakthrough") is not None
+        ]
+        chars = {c["chara_label"] for c in cards if c["tier"] == "SSR" and "Dark" in c["elements"]}
+        return len(chars) >= 6 and any(
+            part["skill_type"] == "BIYamawakiServant"
+            for card in cards for ref in card["skills"]
+            for part in catalog.skills[ref["label"]]["parts"]
+        )
+
     def __init__(self, catalog, account, edition, at, rule=None, target=None):
         self.c = catalog
         self.a = account
@@ -34,7 +60,7 @@ class Problem:
         self.element = "Dark"
         battle = self.ev["battle"]
         if len(battle["b"]) != 1 or dict(battle["bn"][0]["r"]).get(self.element, 0) >= 0:
-            raise ValueError("仅支持单体暗弱点 EX，其他战术请使用通用排轴账本")
+            raise ValueError("这份动作提案的模拟规则只适用于单体暗弱点 EX")
         self.raw = catalog.read(battle["b"][0])
         self.config = catalog.read("battle_config")
         self.defines = catalog.read("define_values")
@@ -163,18 +189,7 @@ class Problem:
         best = None
         reasons = []
         if not all(self.groups[j] for j in JOBS):
-            held = [k for k, v in self.a["styles"].items() if v["owned"]]
-            people = {self.c.styles[k]["chara_label"] for k in held}
-            if len(people) < 6:
-                raise ValueError(
-                    f"这份存档只登记了 {len(people)} 名不同角色，请先核对持有并导出至少六人"
-                )
-            raise ValueError(
-                f"已登记 {len(people)} 名角色、{len(held)} 个持有风格。"
-                "自动求解只实现了山胁「超级大爆炸」这套暗超越打法，当前未匹配。"
-                "尚未模拟得分，其他队伍能否达标仍待核算。"
-                "请用同一份存档运行 prepare，按 docs/ex.md 的「换队排轴」继续。"
-            )
+            raise NoRoute("已实现的伤害模拟未匹配当前库存，尚不能判断其他打法能否达标。")
         for team in islice(parties(self.groups), 32):
             counts["parties"] += 1
             try:
@@ -190,7 +205,7 @@ class Problem:
             if summary["meets_target"] and not optimize:
                 break
         if not best:
-            raise ValueError(
+            raise NoRoute(
                 "；".join(dict.fromkeys((reasons + self.arm.errors)[:4]))
                 or "未找到六名不重复的主战角色"
             )
@@ -207,22 +222,63 @@ class Problem:
         )
 
 
+def _teams(out, report, note):
+    out.mkdir(mode=0o700, parents=True)
+    ex_candidates.save(out, report)
+    if report["teams"]:
+        note += f"已找到 {len(report['teams'])} 组待排轴候选，未模拟得分。"
+    else:
+        note += "未找到有直接技能依据的六人组合。"
+    return dict(
+        simulated=False,
+        meets_target=None,
+        teams=str(out / "teams.txt"),
+        candidates=str(out / "candidates.json"),
+        candidate_count=len(report["teams"]),
+        note=note + "请按 docs/ex.md 的「换队排轴」继续。",
+    )
+
+
 def run_ex(args, catalog, account, *, credit=""):
     out = Path(args.out)
     if out.exists():
         raise ValueError("请选择未使用的输出目录，保留原稿")
-    problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
     if args.cmd == "solve-ex":
-        proposal, output, search = problem.solve(args.width, credit=credit, optimize=args.optimize)
+        integer(args.width, "搜索宽度", 1, 256)
+        if args.teams_only and args.optimize:
+            raise ValueError("只选队时不能同时指定模拟冲分")
+        report = ex_candidates.propose(catalog, account, args.event, args.at, args.rule, args.target)
+        if args.teams_only:
+            return _teams(out, report, "")
+        # Dispatch only after selecting teams. The strict simulator must never
+        # evaluate other candidates with a different party's mechanics.
+        if not Problem.applicable(catalog, account, report):
+            return _teams(out, report, "本次没有适用的完整战斗模拟。")
+        try:
+            problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
+            if any(problem.bind["tables"].get(k) != v for k, v in report["tables"].items()):
+                raise ValueError("选队期间资料发生变化，请核对原表后重试")
+            proposal, output, search = problem.solve(
+                args.width, credit=credit, optimize=args.optimize
+            )
+        except NoRoute as exc:
+            return _teams(out, report, f"已支持的模拟路线未完成。{exc} ")
         if args.optimize:
             search["objective"] = "maximize_minimum"
     else:
+        problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
         proposal = load(args.proposal, limit=512 * 1024)
         output = problem.verify(proposal, credit=credit)
         search = None
     ledger, result, page = output
     out.mkdir(mode=0o700, parents=True)
+    extra = {}
     if search is not None:
+        ex_candidates.save(out, report)
+        extra = dict(
+            candidates=str(out / "candidates.json"), teams=str(out / "teams.txt"),
+            candidate_count=len(report["teams"]),
+        )
         write(out / "search.json", pretty(search))
     write(out / "proposal.json", pretty(proposal))
     write(out / "ledger.json", pretty(ledger))
@@ -230,6 +286,7 @@ def run_ex(args, catalog, account, *, credit=""):
     write(out / "axis.html", page)
     return dict(
         result["summary"],
+        **extra,
         page=str(out / "axis.html"),
         proposal=str(out / "proposal.json"),
         note="养成要求和装备见配队页。模拟分不等于游戏结算分。",

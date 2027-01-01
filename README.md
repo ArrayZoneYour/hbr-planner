@@ -48,13 +48,21 @@ python -m hbr solve-ex --data local/jp --account examples/account.json --event 1
 python -m hbr verify-ex local/sample/proposal.json --data local/jp --account examples/account.json --event 108 --at 2027-01-01T14:00+09:00 --target 1800000 --out local/sample-check
 ```
 
-打开 `local/sample-check/axis.html`。先看「配队与技能」，再按站位逐行动核对。模拟分只适用于所选库存、资料和训练条件。换自己的存档时，**两条命令都换** `--account`，为两次输出各选一个新目录，并让第二条命令读取新提案。换表、换半期或改过持有后都要重新求解。用旧提案混搭新资料会被拒绝。
+打开 `local/sample-check/axis.html`。先看「配队与技能」，再按站位逐行动核对。模拟分只适用于所选库存、资料和训练条件。换自己的存档时，用自己的 `--account` 和全新输出目录。只有第一条命令生成了动作提案时才运行第二条，并让它读取同一份存档和新提案。换表、换半期或改过持有后都要重新求解。用旧提案混搭新资料会被拒绝。
 
 ## 想继续冲分
 
-准备好库存和资料后，参看 [EX 求解和复算](docs/ex.md)。`solve-ex` 从现有风格、技能来源、装备和敌方行动搜索一条可操作的轴。`verify-ex` 只接受选人、实物配装和动作，重新检查资源、击杀与模拟得分。自动结算目前只覆盖山胁「超级大爆炸」这套单体暗弱点 EX 打法。其他库存可直接[换队排轴](docs/ex.md#other-teams)，别按这套打法补卡。实测前请核对训练条件。
+先用自己的存档[选队](docs/ex.md#other-teams)。例如第 108 期后半 EX，雷、光、暗都能打弱点。程序会查看实际持有和可用技能，分别尝试同属性风格和自由配队。可以混编，也可以不用属性超越。
 
-只想过线，按上面的默认方式排。想比较两套库存或继续冲分，给 `solve-ex` 加 `--optimize`，保持目标分、挑战和时间一致。它用同一组规则比较各方案的最低模拟分，耗时会增加。详见[如何对比两份库存](docs/ex.md#optimize)。
+```sh
+python -m hbr solve-ex --teams-only --data local/jp --account local/my-account.json --event 108 --at 2027-01-01T14:00+09:00 --rule D --target 1800000 --out local/choices
+```
+
+打开 `local/choices/teams.txt` 看队伍。让 AI 读同目录的 `candidates.json`，按实际库存比较技能来源、回合与所需伤害，排好后用 [check](docs/plan.md) 查逐动资源。
+
+去掉 `--teams-only` 并换新输出目录，会在选队之后尝试完整战斗模拟。目前能自动结算的打法是山胁「超级大爆炸」配合暗超越。只有生成 `proposal.json` 的方案才能用 `verify-ex` 复算。其他组合需要继续排轴和验伤，不能从没生成动作提案推断账号无法达标。
+
+想比较两套库存或继续冲分，给 `solve-ex` 加 `--optimize`，保持目标分、挑战和时间一致。它用同一组规则比较各方案的最低模拟分，耗时会增加。详见[如何对比两份库存](docs/ex.md#optimize)。
 
 ## 想先完成部队任务
 
@@ -117,7 +125,7 @@ python -m hbr prepare --data local/jp --account local/my-account.json --event 10
 python -m hbr check local/ex.json --data local/jp --account local/my-account.json --out local/ex-01
 ```
 
-成功后打开 `local/ex-01/axis.html`，看配队、技能和选招顺序。账本在 `ledger.json`。在第一次和实战不一致的地方记一笔，用 `compare` 对照。若命令退出码为 2，先检查错误行，无须继续试打。
+成功后打开 `local/ex-01/axis.html`，看配队、技能和选招顺序。账本在 `ledger.json`。在第一次和实战不一致的地方记一笔，用 `compare` 对照。若 `check` 退出码为 2，先检查错误行，无须继续试打。
 
 ## 能算到哪里
 

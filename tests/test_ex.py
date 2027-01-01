@@ -164,24 +164,16 @@ class ScoreSearch(unittest.TestCase):
         self.assertEqual(best, "A")
         self.assertEqual(counts["unsafe"], 1)
 
-    def test_missing_strategy_is_not_a_roster_requirement(self):
+    def test_unmatched_simulator_does_not_require_made_up_roles(self):
         p = Problem.__new__(Problem)
-        p.c = Obj(styles={str(i): {"chara_label": str(i // 2)} for i in range(12)})
-        p.a = dict(styles={k: dict(owned=True) for k in p.c.styles})
         p.groups = {k: [object()] if k == "field" else [] for k in JOBS}
         for optimize in (False, True):
-            with self.assertRaisesRegex(ValueError, "6 名角色、12 个持有风格") as failure:
+            with self.assertRaisesRegex(ValueError, "尚不能判断其他打法") as failure:
                 p.solve(36, optimize=optimize)
             message = str(failure.exception)
-            self.assertIn("尚未模拟得分", message)
-            self.assertIn("prepare", message)
             self.assertNotIn("招募", message)
             for key in JOBS:
                 self.assertNotIn(key, message)
-        for k in ("0", "1"):
-            p.a["styles"][k]["owned"] = False
-        with self.assertRaisesRegex(ValueError, "5 名不同角色"):
-            p.solve(36)
 
     def test_compare_more_than_one_party(self):
         p = Problem.__new__(Problem)
