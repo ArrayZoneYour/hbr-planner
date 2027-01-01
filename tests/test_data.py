@@ -232,6 +232,44 @@ class CatalogCase(unittest.TestCase):
         for team in result["teams"]:
             self.assertEqual(len({s["character"] for s in team["seats"]}), 6)
 
+    def test_ct_counts_intervening_turns_even_after_rotating_out(self):
+        self.c.skills["sA"]["interval_turn"] = 3
+        self.plan["members"]["A"]["skills"]["sA"]["cooldown"] = 3
+        rows = self.plan["rows"]
+        for turn in range(2, 10):
+            rows[-1]["enemy"] = dict(name="wait")
+            seats = list("DEFABC" if turn == 2 else "ABCDEF")
+            actions = dict.fromkeys(seats[:3], "normal")
+            if turn in (5, 9):
+                actions["A"] = "sA"
+            rows.append(dict(phase="natural", turn=turn, seats=seats, actions=actions))
+        result = replay(self.plan, self.account, self.c)
+        self.assertEqual(len(result["history"]), 9)
+        for bad in (3, 4, 8):
+            with self.subTest(turn=bad):
+                rows[bad - 1]["actions"]["A"] = "sA"
+                next_turn = 5 if bad < 5 else 9
+                with self.assertRaisesRegex(ValueError, f"T{bad} .*冷却未结束.*最早 T{next_turn}"):
+                    replay(self.plan, self.account, self.c)
+                rows[bad - 1]["actions"]["A"] = "normal"
+
+    def test_table_cooldown_is_a_lower_bound(self):
+        self.c.skills["sA"]["interval_turn"] = 3
+        skill = self.plan["members"]["A"]["skills"]["sA"]
+        for value in (None, 0, 2):
+            if value is not None:
+                skill["cooldown"] = value
+            with self.assertRaisesRegex(ValueError, "原表 CT 3"):
+                replay(self.plan, self.account, self.c)
+        skill["cooldown"] = 4
+        replay(self.plan, self.account, self.c)
+
+    def test_invalid_table_ct_never_means_no_wait(self):
+        for invalid in (-1, True, 0.0, None, "0", 100):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "原表冷却"):
+                self.c.skills["sA"]["interval_turn"] = invalid
+                replay(self.plan, self.account, self.c)
+
     def test_conditional(self):
         result = replay(self.plan, self.account, self.c)
         self.assertEqual(result["history"][0]["od_end"], 150)

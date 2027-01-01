@@ -6,6 +6,27 @@ from math import ceil, floor
 from .files import integer
 
 
+def require_ready(remaining, name, turn, phase):
+    """Check before any action. A later bonus window may move the date forward."""
+    if remaining:
+        message = f"{name} 冷却未结束，还需经过 {remaining} 次有效行动"
+        if phase == "natural":
+            message += f"，只走自然回合时最早 T{turn + remaining} 可用"
+        raise ValueError(message)
+
+
+def advance_cooldowns(cooldowns, phase, actors, used):
+    """Finish one player window. The cast itself never ticks its new CT."""
+    for pair in tuple(cooldowns):
+        if phase == "natural" or pair[0] in actors:
+            cooldowns[pair] -= 1
+            if not cooldowns[pair]:
+                del cooldowns[pair]
+    for pair, ct in used.items():
+        if integer(ct, "冷却回合数", 0, 99):
+            cooldowns[pair] = ct
+
+
 def skill_power(part, level, stat, jewel, border):
     integer(level, "等级", 1, 99)
     integer(jewel, "宝珠", 0, 9)

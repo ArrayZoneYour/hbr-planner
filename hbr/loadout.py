@@ -178,8 +178,9 @@ def _check_raw(sid, key, sk, raw, card, breakthrough):
         raise ValueError(f"{sid} {key} 原始 {resource.upper()} 应为 {raw['sp_cost']}")
     if "gain_ep" in sk and sk["gain_ep"] != self_points(raw["parts"], "HealEp"):
         raise ValueError(f"{key} 自身 EP 回复与原表不符")
-    if sk.get("cooldown", 0) < raw.get("interval_turn", 0):
-        raise ValueError(f"{sid} {key} 的自然回合间隔过短")
+    interval = integer(raw.get("interval_turn", 0), "原表冷却回合数", 0, 99)
+    if sk.get("cooldown", 0) < interval:
+        raise ValueError(f"{sid} {key} 的冷却不能低于原表 CT {interval}")
     count = raw["use_count"]
     limit = max(map(abs, count)) if isinstance(count, list) and count else count
     if type(limit) is not int:

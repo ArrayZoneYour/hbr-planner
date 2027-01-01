@@ -362,6 +362,48 @@ class Demo(unittest.TestCase):
         self.rows[2]["actions"]["a"] = "guard"
         self.fails("冷却")
 
+    def test_bonus_actions_count_only_for_their_participants(self):
+        # A and B cast on OD1. Only B gets the extra action.
+        self.actors["a"]["skills"]["guard"]["cooldown"] = 1
+        self.actors["b"]["skills"]["rally"].update(cooldown=1, uses=2, cost=0)
+        self.rows[2]["actions"]["a"] = "guard"
+        self.fails("列阵 冷却未结束，还需经过 1")
+        self.rows[2]["actions"]["a"] = "normal"
+        self.rows[1]["actions"]["b"] = "rally"
+        self.fails("鼓舞 冷却未结束，还需经过 1")
+        self.rows[1]["actions"]["b"] = "normal"
+        self.rows[2].pop("enemy")
+        self.rows[2]["actions"]["b"] = "rally"
+        self.rows[3] = copy.deepcopy(self.rows[1])
+        self.rows[3]["enemy"] = dict(name="wait")
+        self.rows.append(
+            dict(
+                turn=2,
+                phase="natural",
+                seats=list("abcdef"),
+                actions=dict(a="guard", b="normal", c="normal"),
+            )
+        )
+        self.run_plan()
+
+    def test_od_step_leaves_bench_cooldown_alone(self):
+        self.actors["a"]["skills"]["guard"]["cooldown"] = 1
+        self.plan["initial_od"] = 20000
+        self.rows[0]["open"] = 2
+        seats = list("defabc")
+        self.rows.insert(
+            2, dict(turn=1, phase="od", seats=seats, actions=dict.fromkeys(seats[:3], "normal"))
+        )
+        self.rows[3]["actions"]["a"] = "guard"
+        self.fails("冷却未结束")
+        self.rows[2].update(seats=list("abcdef"), actions=dict.fromkeys("abc", "normal"))
+        self.run_plan()
+
+    def test_zero_ct_allows_another_selection_on_the_same_turn(self):
+        self.actors["a"]["skills"]["guard"]["cooldown"] = 0
+        self.rows[2]["actions"]["a"] = "guard"
+        self.run_plan()
+
     def test_generic_page_counts_actual_selections_per_character(self):
         from hbr.view import guide
 

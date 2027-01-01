@@ -13,7 +13,7 @@ from hbr.ex_flow import Flow, Threat, bind_attack, check_attack_up, enemy_action
 from hbr.ex_gear import Armory, effects
 from hbr.ex_report import skill_source, training_hint
 from hbr.ex_roles import JOBS
-from hbr.ex_search import advance, find, scenario_grid
+from hbr.ex_search import advance, available, find, scenario_grid, varied
 from hbr.ex_turns import Move, decode_move, simulate
 from hbr.panel import STATS, estimate, zero
 
@@ -293,6 +293,89 @@ class Resource(unittest.TestCase):
         self.front = JOBS[:3]
         self.cmd = dict.fromkeys(self.front, ("order", None))
         self.full = Move(self.front, self.cmd)
+
+    def test_search_and_execution_agree_on_ct_boundary(self):
+        actor = self.front[0]
+        self.f.skills[actor]["order"]["interval_turn"] = 3
+        self.f.skills[actor]["wait"] = fake_skill("wait")
+        waiting = Move(self.front, {**self.cmd, actor: ("wait", None)})
+        self.f.enemy = [Threat("one", True, 1, 1, 0, 0, 0)] * 9
+        for turn in range(1, 10):
+            self.assertEqual(self.s.turn, turn)
+            ok = turn in (1, 5, 9)
+            self.assertEqual(available(self.f, self.s, actor, "order"), ok)
+            if not ok:
+                next_turn = 5 if turn < 5 else 9
+                with self.assertRaisesRegex(ValueError, f"冷却未结束.*最早 T{next_turn}"):
+                    self.full.play(self.f, self.s.copy())
+            (self.full if ok else waiting).play(self.f, self.s)
+            self.f.receive(self.s)
+
+    def test_cooldowns_follow_the_actor_across_windows(self):
+        a, b, c = self.front
+        for j in self.front:
+            self.f.skills[j]["order"]["interval_turn"] = 3
+            self.f.skills[j]["wait"] = fake_skill("wait")
+        trigger = {a: ("dance", b), b: ("order", None), c: ("order", None)}
+        self.s.sp[a] = 10
+        self.s.od = 30000
+        Move(self.front, trigger, "od", 3).play(self.f, self.s)
+        self.assertEqual(self.s.cooldowns[b, "order"], 3)
+        Move(self.front, {a: ("wait", None)}, "extra").play(self.f, self.s)
+        self.assertEqual(self.s.cooldowns[b, "order"], 3)
+        waiting = dict.fromkeys(self.front, ("wait", None))
+        for n in (2, 1):
+            Move(self.front, waiting, "od").play(self.f, self.s)
+            self.assertEqual(self.s.cooldowns[b, "order"], n)
+        with self.assertRaisesRegex(ValueError, "冷却未结束"):
+            self.full.play(self.f, self.s.copy())
+        self.f.skills[b]["cheer"] = fake_skill("again")
+        Move(self.front, {**waiting, b: ("cheer", None)}).play(self.f, self.s)
+        self.assertEqual(self.s.cooldowns, {})
+        self.assertTrue(available(self.f, self.s, b, "order"))
+        Move(self.front, self.cmd, "extra").play(self.f, self.s)
+        self.assertEqual(self.s.cooldowns[b, "order"], 3)
+
+    def test_only_the_actors_own_extra_can_bring_a_recast_forward(self):
+        a, b, c = self.front
+        self.f.skills[c]["order"]["interval_turn"] = 3
+        self.f.skills[c]["wait"] = fake_skill("wait")
+        self.f.skills[a]["cheer"] = fake_skill("again")
+        self.f.enemy = [Threat("one", True, 1, 1, 0, 0, 0)] * 4
+        for personal in (True, False):
+            state = self.s.copy()
+            state.sp[a] = 10
+            trigger = ("cheer", None) if personal else ("dance", b)
+            Move(self.front, {**self.cmd, a: trigger}).play(self.f, state)
+            self.assertEqual(state.cooldowns[c, "order"], 3)
+            extra = {j: ("wait" if j == c else "order", None) for j in state.pending}
+            Move(self.front, extra, "extra").play(self.f, state)
+            self.f.receive(state)
+            reserve = JOBS[3:]
+            Move(reserve, dict.fromkeys(reserve, ("order", None))).play(self.f, state)
+            self.f.receive(state)
+            self.assertEqual(state.cooldowns[c, "order"], 1 if personal else 2)
+            Move(self.front, {**self.cmd, c: ("wait", None)}).play(self.f, state)
+            self.f.receive(state)
+            self.assertEqual(available(self.f, state, c, "order"), personal)
+            if personal:
+                self.full.play(self.f, state)
+            else:
+                with self.assertRaisesRegex(ValueError, "冷却未结束.*最早 T5"):
+                    self.full.play(self.f, state)
+
+    def test_ex_search_keeps_distinct_ct_histories(self):
+        j, other = self.front[:2]
+        self.f.skills[j]["order"]["interval_turn"] = 3
+        self.full.play(self.f, self.s)
+        self.assertNotIn((other, "order"), self.s.cooldowns)
+        later = self.s.copy()
+        later.cooldowns[j, "order"] = 2
+        self.assertEqual(self.s.cooldowns[j, "order"], 3)
+        self.assertFalse(available(self.f, later, j, "order"))
+        self.assertTrue(available(self.f, later, other, "order"))
+        pool = [(1, self.s, []), (1, later, []), (1, later.copy(), [])]
+        self.assertEqual(len(varied(pool, 3)), 2)
 
     def test_order_of_income(self):
         self.s.front = JOBS[3:]

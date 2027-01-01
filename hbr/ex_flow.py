@@ -6,7 +6,7 @@ from math import floor
 
 from .ex_roles import JOBS, branches, in_element, part, parts, passives, types
 from .files import integer
-from .mechanics import incoming
+from .mechanics import advance_cooldowns, incoming, require_ready
 from .replay import add_sp
 
 ATTACK = {"blast", "execute", "zone", "expose", "shred", "barrage", "focus"}
@@ -180,7 +180,7 @@ class State:
     dp: dict
     morale: dict
     used: Counter
-    last: dict
+    cooldowns: dict
     servants: frozenset
     od: int = 0
     budget: int = 9
@@ -204,7 +204,7 @@ class State:
                     dp=self.dp.copy(),
                     morale=self.morale.copy(),
                     used=self.used.copy(),
-                    last=self.last.copy(),
+                    cooldowns=self.cooldowns.copy(),
                 )
             )
         )
@@ -412,6 +412,7 @@ class Flow:
         pending = set()
         moves = []
         recovered = []
+        selected_ct = {}
         for a in eligible:
             if not isinstance(commands[a], tuple) or len(commands[a]) != 2:
                 raise ValueError("技能与目标格式无效")
@@ -439,12 +440,11 @@ class Flow:
             if before[a] < fee:
                 raise ValueError(f'{a} 的 {sk["label"]} 选招时仅有 {before[a]} SP，需要 {fee}')
             key = (a, tag)
+            require_ready(state.cooldowns.get(key), sk["label"], state.turn, phase)
+            selected_ct[key] = sk.get("interval_turn", 0)
             state.used[key] += casts(a, tag)
-            if state.used[key] > limit(sk) or state.turn - state.last.get(key, -999) < sk.get(
-                "interval_turn", 0
-            ):
-                raise ValueError(sk["label"] + " 次数或冷却不符")
-            state.last[key] = state.turn
+            if state.used[key] > limit(sk):
+                raise ValueError(sk["label"] + " 次数不足")
             fees[a] = fee
             moves.append((a, tag, target, base))
             if phase != "extra" and tag in EXTRA:
@@ -492,6 +492,7 @@ class Flow:
                 if state.gauge == 100:
                     state.od += 10000
         state.od = min(state.od, 50000)
+        advance_cooldowns(state.cooldowns, phase, eligible, selected_ct)
         state.pending = tuple(a for a in front if a in pending)
         if phase == "od":
             state.left -= 1

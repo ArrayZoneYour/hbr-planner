@@ -5,7 +5,7 @@ from collections import Counter
 from .cost import effective_cost
 from .files import integer, keys, label, text
 from .loadout import checked_loadout
-from .mechanics import hit_points
+from .mechanics import advance_cooldowns, hit_points, require_ready
 from .score import calculator, encounter
 
 NORMAL = {"name": "普攻", "cost": 0, "target": "enemy", "hits": 3, "kind": "ordinary"}
@@ -167,7 +167,7 @@ def replay(plan, account, catalog=None):
         raise ValueError("请给出 1–120 行行动")
     pending = set()
     consumed = Counter()
-    last = {}
+    cooldowns = {}
     statuses = {}
     history = []
     warnings = WARNINGS.copy()
@@ -258,6 +258,7 @@ def replay(plan, account, catalog=None):
             ready = od
             costs = {}
             queue = []
+            selected_ct = {}
             delta = 0
             for a in seats:
                 if a not in required:
@@ -270,9 +271,8 @@ def replay(plan, account, catalog=None):
                 consumed[pair] += 1
                 if consumed[pair] > skill.get("uses", 999):
                     raise ValueError(f"{a} 的 {key} 次数不足")
-                if turn - last.get(pair, -999) < skill.get("cooldown", 0):
-                    raise ValueError(f"{key} 冷却未结束")
-                last[pair] = turn
+                require_ready(cooldowns.get(pair), skill["name"], turn, phase)
+                selected_ct[pair] = skill.get("cooldown", 0)
                 if key == "normal" and cmd.get("resolved") is not None:
                     raise ValueError("普攻不能修改费用")
                 if (
@@ -350,6 +350,7 @@ def replay(plan, account, catalog=None):
                         if recipient not in sp:
                             raise ValueError("未指定 SP 回复目标")
                         add_sp(sp, recipient, refund["value"], refund.get("cap", sp_cap[recipient]))
+            advance_cooldowns(cooldowns, phase, required, selected_ct)
             if not pending <= set(front):
                 raise ValueError("追加对象不在前排")
             for item in row.get("recover", []):

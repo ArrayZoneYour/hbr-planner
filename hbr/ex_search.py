@@ -15,7 +15,7 @@ def available(flow, s, j, tag):
     sk = flow.skills[j].get(tag)
     if not sk or s.used[j, tag] >= limit(sk):
         return False
-    if s.turn - s.last.get((j, tag), -999) < sk.get("interval_turn", 0):
+    if (j, tag) in s.cooldowns:
         return False
     return s.sp[j] >= flow.fee(j, tag, s.morale[j])[1]
 
@@ -171,7 +171,7 @@ def varied(pool, width):
             tuple(s.dp.values()),
             s.od,
             tuple(sorted(s.used.items())),
-            s.last.get(("field", "recover")),
+            tuple(sorted(s.cooldowns.items())),
         )
         if key in seen:
             continue
