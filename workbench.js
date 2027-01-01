@@ -189,36 +189,139 @@ function copies(item){
   const buckets=item.group==="chip"?["chip","module"]:[item.group];
   return buckets.flatMap(group=>account.equipment[group]||[]).filter(x=>x.item_id===item.id);
 }
-function rowItem(item){
-  const tr=el("tr"), instances=copies(item);
-  cell(tr,item.name);
-  cell(tr,groups[item.group]);
-  cell(tr,item.id);
-  const n=instances.reduce((a,b)=>a+b.quantity,0);
-  const input=number(item.name+" 数量",n,0,99999,v=>{
-    if(instances.length)instances[0].quantity=v??0;
-    else{
-      const row={item_id:item.id,quantity:v??0};
-      (account.equipment[item.group]??=[]).push(row);
-      instances.push(row);
-    }
-  });
-  if(instances.length>1||instances.some(i=>i.options||i.rolls||i.soul_level!=null||i.count_status==="unknown")){
-    input.disabled=true;
-    input.title="已记录独立词条或数量待核实，请在 JSON 中修改";
+const socketStats={str:"力量",dex:"灵巧",con:"体力",spr:"精神",wis:"智力",luk:"运气",dp:"DP",hp:"HP",critical_rate:"暴击率"};
+const gemGroups=new Set(["ring","earring","bracelet","necklace","soul"]);
+function validGem(g,legacy=false){
+  if(!g||!["open","pending","locked"].includes(g.state)||Object.keys(g).some(k=>!["state","stat","value"].includes(k)))return false;
+  if(g.stat==null)return g.state!=="open"&&g.value==null;
+  if(typeof g.stat!=="string"||!Object.hasOwn(socketStats,g.stat))return false;
+  if(g.value==null)return g.state!=="open";
+  if(g.stat==="critical_rate")return Number.isFinite(g.value)&&g.value>0&&g.value<=100;
+  const big=g.stat==="dp"||g.stat==="hp";
+  return Number.isInteger(g.value)&&g.value>=(legacy&&!big?0:1)&&g.value<=(big?999:3);
+}
+function gemText(g){
+  if(!g)return "未登记";
+  const stat=g.stat?socketStats[g.stat]+(g.value==null?"":" +"+g.value+(g.stat==="critical_rate"?"%":"")):"";
+  return g.state==="open"?stat:((g.state==="locked"?"锁定":"待核")+(stat?" · "+stat:""));
+}
+function attributes(raw,row){
+  const names={Power:"力",Dexterity:"巧",Toughness:"体",Spirit:"精",Wisdom:"智",Luck:"运",Dp:"DP",Hp:"HP",Sp:"SP"};
+  const picked=(row.rolls||[]).map((id,i)=>raw.rng_eff?.[i]?.[id]);
+  const parts=[];
+  for(const e of [...(raw.effects||[]),...picked]){
+    if(e&&Object.hasOwn(names,e.type)&&["RealNumber","Addition"].includes(e.value_type)&&!e.condition&&Number.isFinite(e.value?.[0]))
+      parts.push(names[e.type]+" "+e.value[0]);
   }
-  cell(tr,input);
-  return tr;
+  if(picked.some(x=>!x)||picked.length!==(raw.rng_eff||[]).length)parts.push("随机属性待核");
+  if(row.soul_level!=null)parts.push("魂 Lv."+row.soul_level);
+  return parts.join("　");
+}
+function editGem(item,row,ref,pos){
+  const old=row.options?.[pos],doc=el("dialog"),form=el("form");
+  doc.className="gear-dialog";
+  doc.setAttribute("aria-label","更正单孔");
+  const state=el("select"),stat=el("select"),value=el("input");
+  state.append(opt("open","已开孔"),opt("pending","待核"),opt("locked","锁定"));
+  state.value=old?.state||"open";
+  stat.append(opt("","选择属性"),...Object.entries(socketStats).map(([k,v])=>opt(k,v)));
+  stat.value=old?.stat||"";
+  value.type="number";value.step="any";value.value=old?.value??"";
+  const hint=el("p"),err=el("p");
+  err.setAttribute("role","alert");err.className="error";
+  form.append(el("h2",item.name+" · 第 "+(pos+1)+" 孔"),el("p",attributes(item.raw,row)));
+  field(form,"状态",state);field(form,"属性",stat);field(form,"数值",value);
+  function refresh(){
+    const big=stat.value==="hp"||stat.value==="dp",rate=stat.value==="critical_rate";
+    hint.textContent=rate?"按百分比填写，0.4 代表 0.4%。":big?"填写实际整数，范围 1 至 999。":"力量、灵巧等六维属性填 1 至 3。";
+    value.placeholder=rate?"百分比":"整数";
+    err.textContent="";
+  }
+  stat.onchange=state.onchange=refresh;refresh();
+  const cancel=el("button","取消"),apply=el("button","应用到此孔");
+  cancel.type="button";cancel.onclick=()=>doc.close();
+  apply.type="submit";apply.className="primary";
+  const buttons=el("div");buttons.append(cancel,apply);form.append(hint,err,buttons);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const next={...old,state:state.value};
+    setValue(next,"stat",stat.value||null);
+    setValue(next,"value",value.value===""?null:value.valueAsNumber);
+    if(!validGem(next)){err.textContent="请核对属性和数值。未确认的孔可留空并选待核。";return}
+    if(!copies(item).includes(row)||row.quantity!==1||(row.count_status??"exact")!=="exact"){
+      err.textContent="库存已变化，请取消并重新选择实物。";return;
+    }
+    (row.options??=[])[pos]=next;
+    doc.close();change();render();
+    document.getElementById(ref+"-"+pos)?.focus({preventScroll:true});
+  };
+  doc.onclose=()=>doc.remove();
+  doc.append(form);document.body.append(doc);doc.showModal();
+}
+function socketStrip(item,row,ref){
+  const line=el("div");
+  line.className="socket-strip";
+  if(!gemGroups.has(item.group))return line;
+  if(!row||!row.quantity&&!row.options?.length)return line;
+  const single=(row.count_status??"exact")==="exact"&&row.quantity===1;
+  const gems=row.options||[];
+  for(let i=0;i<Math.max(3,gems.length);i++){
+    const gem=gems[i],editable=single&&i<=gems.length;
+    const label=gemText(gem),node=el(editable?"button":"span",label);
+    if(editable){
+      node.type="button";node.id=ref+"-"+i;
+      node.setAttribute("aria-label",[item.name,attributes(item.raw,row),"第 "+(i+1)+" 孔",label].join(" "));
+      node.onclick=()=>editGem(item,row,ref,i);
+    }
+    if(gem?.state==="open")node.className="filled";
+    line.append(node);
+  }
+  if(!single)line.append(el("small","请先按件登记"));
+  return line;
+}
+function rowItem(item){
+  const instances=copies(item),body=document.createDocumentFragment();
+  const list=$("own").checked?instances.filter(x=>x.quantity>0||x.count_status==="unknown"):instances;
+  for(const original of list.length?list:[null]){
+    const tr=el("tr");
+    let row=original;
+    const itemCell=cell(tr,el("strong",item.name));
+    if(!$("group").value)itemCell.append(el("small",groups[item.group]));
+    const base=cell(tr,el("div")),gems=cell(tr,el("div"));
+    function detail(){
+      const ref=row&&gemGroups.has(item.group)?item.group+"/"+(account.equipment[item.group].indexOf(row)+1):"";
+      tr.dataset.ref=ref;
+      const stats=attributes(item.raw,row||{}).split("　").filter(Boolean);
+      base.replaceChildren(...stats.map(v=>el("span",v)));
+      gems.replaceChildren(socketStrip(item,row,ref));
+    }
+    detail();
+    if(instances.length>1||row&&(row.options||row.rolls||row.soul_level!=null||(row.count_status??"exact")!=="exact")){
+      const display=row.count_status==="unknown"?"待核":(row.count_status==="at_least"?"≥ ":"")+row.quantity;
+      cell(tr,el("span",display));
+    }else{
+      cell(tr,number(item.name+" 数量",row?.quantity??0,0,99999,v=>{
+        if(!row){
+          row={item_id:item.id,quantity:0};
+          (account.equipment[item.group]??=[]).push(row);
+        }
+        row.quantity=v??0;
+        detail();
+      }));
+    }
+    body.append(tr);
+  }
+  return body;
 }
 function render(){
   if(page==="squad")return;
   const q=$("find").value.trim().toLowerCase(),cat=$("group").value,own=$("own").checked;
   const people=page==="cards";
   const rows=(people?cards:gear).filter(c=>
-    (!cat||c.group===cat)&&(!q||c.search.includes(q))&&(!own||(people?account.styles[c.id]?.owned:copies(c).some(x=>x.quantity>0))));
+    (!cat||c.group===cat)&&(!q||c.search.includes(q))&&(!own||(people?account.styles[c.id]?.owned:copies(c).some(x=>x.quantity>0||x.count_status==="unknown"))));
   const container=$(people?"list":"items");
   container.replaceChildren(...rows.map(people?rowCard:rowItem));
-  $("matches").textContent=rows.length+" 条";
+  $("matches").textContent=(rows.length?container.childElementCount:0)+" 条";
   if(!rows.length){
     const tr=el("tr");
     cell(tr,el("p",people?"换个关键词或选择全部部队。":"没有匹配的装备，请确认已选择相应原表。")).colSpan=people?6:4;
@@ -239,10 +342,11 @@ function tab(name){
   }
   $("filter").hidden=name==="squad";
   $("find").value="";
-  $("find").placeholder=people?"搜姓名、风格、技能或 ID":"搜装备名称或 ID";
-  $("own").checked=false;
+  $("find").placeholder=people?"搜索角色、风格或技能":"搜索装备名称";
+  $("own").checked=name==="gear"&&gear.some(c=>copies(c).some(x=>x.quantity>0));
   $("group").replaceChildren(opt("",people?"全部部队":"全部类别"));
-  for(const k of new Set((people?cards:gear).map(c=>c.group)))$("group").append(opt(k,people?k:groups[k]));
+  const categories=new Set((people?cards:gear).map(c=>c.group));
+  for(const k of (people?categories:Object.keys(groups).filter(k=>categories.has(k))))$("group").append(opt(k,people?k:groups[k]));
   $("levels").replaceChildren();
   for(const team of ["30G","31C"]){
     field($("levels"),team,select(team,[[1,"Lv.1"],[2,"Lv.2"],[3,"Lv.3"]],account.squad_sync[team],
@@ -267,7 +371,7 @@ function inventory(t,save=account){
       const oldKey=({boosters:"booster",chips:"chip",accessories:"accessory"})[file];
       const name=t.zhTW?.[groupKey]?.[nameKey]?.[v.label]||t.zhTW?.[oldKey]?.name?.[v.label]||v.name;
       function add(id,title){
-        rows.push({group,id,name:title,search:[id,title,v.name].join(" ").toLowerCase()});
+        rows.push({group,id,raw:v,name:title,search:[id,title,v.name].join(" ").toLowerCase()});
       }
       if(group!=="charm"){add(v.label,name);continue}
       const fixed=v.effects||[],variants=v.rng_eff||[];
@@ -335,7 +439,11 @@ function checkAccount(x,available){
     if(key.split("|").length!==2||!(flag===null||typeof flag==="boolean"))throw Error("请核对宝玉技能");
   }
   for(const [key,list] of Object.entries(data.equipment)){
-    if(!Object.hasOwn(groups,key)||!Array.isArray(list)||list.some(v=>!keyOK(v.item_id)||!Number.isInteger(v.quantity)||v.quantity<0))throw Error("装备数据不合法");
+    if(!Object.hasOwn(groups,key)||!Array.isArray(list)||list.some(v=>!keyOK(v.item_id)||!Number.isInteger(v.quantity)||v.quantity<0||v.quantity>99999))throw Error("装备数据不合法");
+    for(const row of list){
+      if("options" in row&&(!Array.isArray(row.options)||!row.options.every(g=>validGem(g,true))))throw Error("请核对开孔属性和数值");
+      if("rolls" in row&&(!Array.isArray(row.rolls)||!row.rolls.every(n=>Number.isInteger(n)&&n>=0&&n<=999)))throw Error("请核对装备词条编号");
+    }
   }
   missingSections.set(data,missing);
   return data;

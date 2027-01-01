@@ -102,7 +102,8 @@ class Demo(unittest.TestCase):
         offsets = [roster.index("<b>" + n + "</b>") for n in opening]
         self.assertEqual(offsets, sorted(offsets))
         self.assertEqual(html.count('class="spell '), sum(len(x["skills"]) for x in self.actors.values()))
-        self.assertIn("SpPendant", roster)
+        self.assertNotIn("SpPendant", roster)
+        self.assertIn("回能项链", roster)
         self.assertIn("单人配装", roster)
         self.assertIn("SP 6", roster)
         self.assertNotIn('class="capacity"', roster)

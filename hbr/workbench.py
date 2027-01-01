@@ -50,8 +50,12 @@ def tables(data):
             items = []
             for row in raw:
                 item = subset(row, "label name")
-                if row["label"].startswith("Acc.Charm"):
-                    item.update(subset(row, "effects rng_eff"))
+                if name == "accessories":
+                    keys = "type value value_type condition"
+                    item["effects"] = [subset(e, keys) for e in row.get("effects", [])]
+                    item["rng_eff"] = [
+                        [subset(e, keys) for e in options] for options in row.get("rng_eff", [])
+                    ]
                 if row["label"].startswith("Acc.Orb"):
                     item["skill"] = [subset(s, "label name") for s in row.get("skill", [])]
                 items.append(item)

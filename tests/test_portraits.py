@@ -161,6 +161,22 @@ class LocalIcons(unittest.TestCase):
             with self.assertRaises(ValueError):
                 workbench.workbench(self.data, src, invalid)
 
+    def test_gear_preserves_order_without_embedding_skills(self):
+        write(self.data / "styles.json", pretty([self.card]))
+        effect = dict(type="Power", value=[7], value_type="Addition", condition="")
+        item = dict(
+            label="Acc.Ring.Fixture",
+            name="Example",
+            effects=[dict(effect, ignored=1)],
+            rng_eff=[[effect, dict(effect, value=[8])]],
+            skill=[{"label": "excluded"}],
+        )
+        write(self.data / "accessories.json", pretty([item]))
+        kept = workbench.tables(self.data)["accessories"][0]
+        self.assertEqual(kept["effects"], [effect])
+        self.assertEqual(kept["rng_eff"], item["rng_eff"])
+        self.assertNotIn("skill", kept)
+
     def test_unmatched_account_does_not_create_page(self):
         write(self.data / "styles.json", pretty([dict(self.card, label="Other")]))
         src, out = self.local / "input.json", self.local / "edit.html"

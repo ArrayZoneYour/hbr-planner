@@ -39,7 +39,7 @@
 }
 ```
 
-角色和风格键来自 `chara_label`、`label`。风格还可填 `orb_complete` 与 `latent_nodes`，例如 `{"str":10,"dex":10}`。这里填 0 到 15 的节点等级，每级增加 2 点基础值，再应用风格倍率。旧格式 `latent_levels` 仍按属性直接加值处理，两个字段不能同时填。装备可分 module、chip、ring、earring、necklace、bracelet、charm、orb、soul。选项可写 str、dex、con、spr、wis、luk、dp、hp、critical_rate。魂等级填 `soul_level`。单件不同词条可写多行，通用账本按 ID 和数量核总库存。[EX 专用工具](ex.md)另核对实际分配的条目序号、各自的随机词条及已开启选项。录入页只编辑简单数量。要区分相同名称的实物，在本机 JSON 中分行记录，`rolls` 与每组 `rng_eff` 对应且从 0 开始。
+角色和风格键来自 `chara_label`、`label`。风格还可填 `orb_complete` 与 `latent_nodes`，例如 `{"str":10,"dex":10}`。这里填 0 到 15 的节点等级，每级增加 2 点基础值，再应用风格倍率。旧格式 `latent_levels` 仍按属性直接加值处理，两个字段不能同时填。装备可分 module、chip、ring、earring、necklace、bracelet、charm、orb、soul。选项可写 str、dex、con、spr、wis、luk、dp、hp、critical_rate。魂等级填 `soul_level`。单件不同词条可写多行，通用账本按 ID 和数量核总库存。[EX 专用工具](ex.md)另核对实际分配的条目序号、各自的随机词条及已开启选项。在「装备持有」中核对各件的基础数值、魂等级和开孔。同名装备按基础属性与开孔逐件显示。后台按原存档的类别和从 1 开始的行号核数，筛选和排序不改变编号。点已单独登记且数量确定为 1 的饰品或魂的孔位更正属性，关闭对话框可取消，确认后还须导出。未登记、锁定和待核的孔不当作已开启。六维属性填 1 至 3，DP、HP 填实际整数，暴击率按百分数录入。已有随机词条、魂等级和合并数量保留，需改动时请编辑本机存档。要区分相同名称的实物，在本机 JSON 中分行记录，`rolls` 与每组 `rng_eff` 对应且从 0 开始。
 
 ## 可复算的部分
 

@@ -31,17 +31,17 @@
 </section>
 <section id="book" hidden>
 <nav aria-label="录入内容"><button class="tab" aria-pressed="true" data-tab="cards">角色与风格</button>
-<button class="tab" aria-pressed="false" data-tab="gear">装备数量</button>
+<button class="tab" aria-pressed="false" data-tab="gear">装备持有</button>
 <button class="tab" aria-pressed="false" data-tab="squad">部队与提问</button><span id="summary"></span></nav>
-<div id="filter"><input type="search" id="find" placeholder="搜姓名、风格、技能或 ID" aria-label="筛选">
+<div id="filter"><input type="search" id="find" placeholder="搜索角色、风格或技能" aria-label="筛选">
 <select id="group" aria-label="选择类别"></select>
 <label><input id="own" type="checkbox"> 只看已登记</label><small id="matches"></small></div>
 <div id="cards" class="panel">
 <div class="scroll"><table><thead><tr><th>持有</th><th>角色 / 部队</th><th>风格</th><th>突破</th><th>风格等级</th><th>开花</th></tr></thead><tbody id="list"></tbody></table></div>
 <aside id="detail"><h2>角色养成</h2><p>点角色名，填写等级和解锁情况。</p></aside></div>
 <div id="gear" class="panel" hidden>
-<p class="fine">只填数量。随机词条、魂等级、已激活宝玉等细节可在 JSON 里补。已有多件带不同词条的装备请直接在存档里编辑。</p>
-<div class="scroll"><table><thead><tr><th>装备</th><th>类别</th><th>标识符</th><th>数量</th></tr></thead><tbody id="items"></tbody></table></div>
+<p class="fine">同名装备按基础属性区分。点孔位修改，完成后导出账号。</p>
+<div class="scroll"><table><thead><tr><th>装备</th><th>基础属性</th><th>开孔</th><th>数量</th></tr></thead><tbody id="items"></tbody></table></div>
 </div>
 <div id="squad" class="panel" hidden>
 <h2>已解锁的部队同步</h2><div id="levels"></div>

@@ -85,7 +85,9 @@ def equipment_view(catalog, gear, entries, *, samples=None):
     result = {}
     for key, count in Counter(entries).items():
         if catalog is None:
-            slot, row = "other", dict(name=key, count=count, base=[], extra=[])
+            # Synthetic plans have no game catalog. Keep ledger identifiers off the roster.
+            slot, name = {"SpPendant": ("necklace", "回能项链")}.get(key, ("other", "演示装备"))
+            row = dict(name=name, count=count, base=[], extra=[])
         else:
             if samples is None:
                 entry, spec = key, None
