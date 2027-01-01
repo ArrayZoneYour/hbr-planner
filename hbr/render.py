@@ -239,8 +239,9 @@ def render(guide, catalog=None, *, credit=""):
         if by_seat
         else ""
     )
+    views = {"axis": "行动总览", "roster": "配队与技能", "score": "分数线"}
     rows = []
-    anchors = set()
+    anchors = set(views) | {f"show-{key}" for key in views}
     for stage in guide["stages"]:
         rows.append(
             f'<tbody><tr class="stage"><th colspan="7"><b>{escape(stage["title"])}</b>'
@@ -252,7 +253,6 @@ def render(guide, catalog=None, *, credit=""):
                 not anchor.isascii()
                 or not anchor.replace("-", "").isalnum()
                 or anchor in anchors
-                or anchor in {"axis", "score", "roster"}
                 or anchor.startswith("tip-")
             ):
                 raise ValueError(f"Invalid or repeated turn id {anchor}")
@@ -307,7 +307,21 @@ def render(guide, catalog=None, *, credit=""):
     )
     first = next((row for stage in guide["stages"] for row in stage["rows"]), {})
     roster = loadout(members, icons, icon, first.get("formation"))
-    menu = '<a href="#axis">行动总览</a>'
+    # Use native controls even where a preview swallows links or suppresses scripts.
+    choices = "".join(
+        f'<input class="sr view-choice" id="show-{key}" type="radio" name="page" '
+        f'value="{key}" aria-label="{label}" aria-controls="{key}">'
+        for key, label in views.items()
+    )
+
+    def switch_to(key, label=None):
+        title = label or views[key]
+        return (
+            f'<a href="#{key}" data-view="{key}">{title}</a>'
+            f'<label for="show-{key}" class="view-label">{title}</label>'
+        )
+
+    back = switch_to("axis", "回到行动总览 ↑")
     css = (HERE / "axis.css").read_text(encoding="utf-8")
     js = (HERE / "axis.js").read_text(encoding="utf-8")
     e = {
@@ -335,15 +349,15 @@ def render(guide, catalog=None, *, credit=""):
         )
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{tab}{e["event"]} · {e["title"]}</title><style>{css}</style></head><body><main>
 <header class="mast"><div><h1>积分挑战 <em>{e["event"]}</em><span class="sep"> / </span>{e["title"]}</h1><p>{e["rule"]} <i></i> <b>{e["summary"]}</b>{byline}</p></div><div class="deadline">{e["deadline"]}</div></header>
-<nav aria-label="排轴导航"><div class="teams">{menu}</div><div class="more"><a data-view="roster" href="#roster">配队与技能</a><a data-view="score" href="#score">分数线</a></div></nav>
+{choices}<nav aria-label="排轴导航"><div class="teams">{switch_to("axis")}</div><div class="more">{switch_to("roster")}{switch_to("score")}</div></nav>
 <section id="axis" class="sheet {mode}{" has-formation" if by_seat else ""}"><div class="axis-title"><div><h2>{e["team"]}</h2><p>{e["opening"]}</p></div><div class="axis-options">{switch}<div class="key"><span class="k1">辅助</span><span class="k2">削弱</span><span class="k3">攻击</span><span class="k4">主炮</span></div></div></div>
-<div class="replayline"><b>{e["status"]}</b><span>{e["cue"]}</span><a href="#roster">完整配装 ↗</a></div>
+<div class="replayline"><b>{e["status"]}</b><span>{e["cue"]}</span>{switch_to("roster", "完整配装 ↗")}</div>
 <div class="frame"><table class="axis"><caption class="sr">每次行动的角色、站位、技能和目标</caption>{columns}<thead>{table_head(header, by_seat)}</thead>{"".join(rows)}</table></div><div class="axisfoot">点回合名可展开操作提示。</div></section>
-<section class="below" id="roster" hidden>
+<section class="below" id="roster">
 <div class="kit-toolbar"><h2>配队与技能</h2><span class="kit-hint">点角色查看单人配装</span>
 <div class="kit-mode axis-mode" role="group" aria-label="配队查看方式" hidden>
 <button type="button" data-kit="all" aria-pressed="true">全队对照</button>
 <button type="button" data-kit="one" aria-pressed="false">单人配装</button></div></div>
-<p class="kit-intro">{e["setup"]}</p>{roster}<p><a href="#axis">回到行动总览 ↑</a></p></section>
-<section class="below" id="score" hidden><h2>分数线</h2>{score}<p><a href="#axis">回到行动总览 ↑</a></p></section>
+<p class="kit-intro">{e["setup"]}</p>{roster}<p>{back}</p></section>
+<section class="below" id="score"><h2>分数线</h2>{score}<p>{back}</p></section>
 </main><script>{js}</script></body></html>"""

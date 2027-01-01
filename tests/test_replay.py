@@ -91,6 +91,41 @@ class Demo(unittest.TestCase):
             self.assertIn("Example · v1", (signed / "axis.html").read_text(encoding="utf-8"))
         self.assertEqual(self.plan, original)
 
+    def test_views_have_both_native_controls_and_direct_links(self):
+        seen = []
+
+        class Tags(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                seen.append((tag, dict(attrs)))
+
+        Tags().feed(page(self.plan, self.run_plan()))
+        ids = [node["id"] for _, node in seen if "id" in node]
+        self.assertEqual(len(ids), len(set(ids)))
+        views = {"axis", "roster", "score"}
+        sections = {node["id"] for tag, node in seen if tag == "section" and "hidden" not in node}
+        self.assertEqual(sections, views)
+        choices = [node for tag, node in seen if tag == "input" and node.get("type") == "radio"]
+        self.assertEqual(len(choices), len(views))
+        self.assertEqual({n["value"] for n in choices}, views)
+        self.assertEqual(len({n["name"] for n in choices}), 1)
+        for choice in choices:
+            name = choice["value"]
+            self.assertEqual(choice["aria-controls"], name)
+            labels = [n for t, n in seen if t == "label" and n.get("for") == choice["id"]]
+            links = [n for t, n in seen if t == "a" and n.get("href") == "#" + name]
+            self.assertEqual(len(labels), {"axis": 3, "roster": 2, "score": 1}[name])
+            self.assertEqual(len(links), len(labels))
+
+    def test_turn_cannot_steal_a_native_view_selector(self):
+        from hbr.render import render
+        from hbr.view import guide
+
+        draft = guide(self.plan, self.run_plan())
+        for key in ("show-axis", "show-roster", "show-score"):
+            draft["stages"][0]["rows"][0]["id"] = key
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "turn id"):
+                render(draft)
+
     def test_lineup_orders_cards_by_opening_and_keeps_axis_order(self):
         self.plan["members"] = dict(reversed(self.actors.items()))
         html = page(self.plan, self.run_plan())

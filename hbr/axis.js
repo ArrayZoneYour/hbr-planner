@@ -13,20 +13,42 @@ function selectTurn(button) {
   }
 }
 turns.forEach(button => button.addEventListener('click', () => selectTurn(button)));
-function showView() {
-  const hash = location.hash.slice(1);
-  const active = ['roster','score'].includes(hash) ? hash : 'axis';
-  for (const id of ['axis','roster','score']) document.getElementById(id).hidden = id !== active;
+// Editor previews may intercept all links. Native selectors are independent
+// of the host URL. Standalone pages keep shareable fragments and history.
+const choices = Array.from(document.querySelectorAll('.view-choice'));
+function showView(name) {
+  const active = choices.find(choice => choice.value === name) || choices[0];
+  active.checked = true;
+  for (const choice of choices) {
+    document.getElementById(choice.value).hidden = choice !== active;
+  }
   for (const link of document.querySelectorAll('nav [data-view]')) {
-    const on = link.dataset.view === active;
-    link.classList.toggle('subactive',on);
+    const on = link.dataset.view === active.value;
     if (on) link.setAttribute('aria-current','location');
     else link.removeAttribute('aria-current');
   }
-  if (active !== 'axis') window.scrollTo(0,0);
 }
-window.addEventListener('hashchange', showView);
-showView();
+function readFragment() {
+  showView(location.hash.slice(1));
+  if (choices.some(choice => '#' + choice.value === location.hash)) window.scrollTo(0,0);
+}
+for (const choice of choices) {
+  choice.addEventListener('change', () => {
+    showView(choice.value);
+    window.scrollTo(0,0);
+  });
+}
+for (const link of document.querySelectorAll('a[data-view]')) {
+  link.addEventListener('click', event => {
+    if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    showView(link.dataset.view);
+    window.scrollTo(0,0);
+  });
+}
+window.addEventListener('hashchange', readFragment);
+readFragment();
+document.documentElement.classList.add('interactive');
+if (window.self === window.top) document.documentElement.classList.add('standalone');
 
 const axis = document.getElementById('axis');
 const switcher = axis.querySelector('.axis-mode');
