@@ -15,7 +15,7 @@ function addPortrait(node,card){
   picture.src=new URL(name,iconRoot).href;
   node.prepend(picture);
 }
-const groups={ring:"戒指",earring:"耳环",necklace:"项链",bracelet:"手环",soul:"魂",charm:"吊饰",orb:"宝玉",chip:"芯片",module:"增幅器"};
+const groups={ring:"戒指",earring:"耳环",bracelet:"手环",necklace:"项链",soul:"魂",charm:"吊饰",orb:"宝玉",chip:"芯片",module:"增幅器"};
 const caps={SS:4,SSR:4,S:10,A:20};
 const fresh=()=>({characters:{},styles:{},equipment:{},squad_sync:{},skill_state:{},orb_activation:{}});
 let account=fresh(), tables={}, cards=[], gear=[], selected=null, page="cards", dirty=false;

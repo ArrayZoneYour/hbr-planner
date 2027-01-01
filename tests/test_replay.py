@@ -107,6 +107,26 @@ class Demo(unittest.TestCase):
         self.assertIn("SP 6", roster)
         self.assertNotIn('class="capacity"', roster)
 
+    def test_game_accessory_order_for_every_seat(self):
+        from hbr.render import KIT_ROWS, render
+        from hbr.view import guide
+
+        keys = list(KIT_ROWS)
+        start = keys.index("ring")
+        self.assertEqual(keys[start:start + 4], ["ring", "earring", "bracelet", "necklace"])
+        draft = guide(self.plan, self.run_plan())
+        for member in draft["members"]:
+            member["gear"] = {
+                slot: [dict(name=name, count=1, base=[], extra=[])]
+                for slot, name in [("necklace", "Acc.Necklace.X"), ("bracelet", "Acc.Bracelet.Y")]
+            }
+        html = render(draft)
+        pieces = html.split('<div class="equipment">')[1:]
+        self.assertEqual(len(pieces), 6)
+        for part in pieces:
+            self.assertLess(part.index('slot-bracelet'), part.index('slot-necklace'))
+            self.assertLess(part.index("Acc.Bracelet.Y"), part.index("Acc.Necklace.X"))
+
     def test_loadout_does_not_mutate_or_trust_text(self):
         bad = '"><script>no()</script>'
         self.actors["c"]["kit"] = bad
