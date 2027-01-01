@@ -8,6 +8,7 @@ from .account import review_account
 from .catalog import Catalog, indexed, prepare
 from .files import digest, integer, load, pretty, write
 from .panel import estimate
+from .render import model_credit
 from .replay import replay
 from .score import calculator, encounter
 from .teams import shortlist
@@ -22,6 +23,9 @@ def parser():
 
     def command(name, help, *groups):
         q = sub.add_parser(name, help=help, description=help)
+        if name in ("check", "solve-ex", "verify-ex"):
+            q.add_argument("--model", help="本次排轴的模型名，仅作页面署名")
+            q.add_argument("--model-version", help="提案者的模型版本或部署标识，需同时指定 --model")
         if "data" in groups:
             q.add_argument("--data", type=Path, required=True, help="日服 JSON 所在目录")
         if "account" in groups:
@@ -121,14 +125,14 @@ def compare(ledger, observations):
     }
 
 
-def export(plan, account, out, catalog=None):
+def export(plan, account, out, catalog=None, *, credit=""):
     result = replay(plan, account, catalog)
     result["fingerprint"] = {
         "plan": digest(pretty(plan).encode()),
         "account": digest(pretty(account).encode()),
         "tables": catalog.hashes.copy() if catalog else {},
     }
-    html = page(plan, result, catalog)
+    html = page(plan, result, catalog, credit=credit)
     if out.exists():
         raise ValueError("请选择未使用的输出目录")
     out.mkdir(mode=0o700, parents=True)
@@ -156,14 +160,15 @@ def run(a):
         return workbench(a.data, a.account, a.out)
     if a.cmd == "compare":
         return compare(load(a.ledger), load(a.observations))
+    credit = model_credit(getattr(a, "model", None), getattr(a, "model_version", None))
     catalog = Catalog(a.data)
     account = load(a.account) if getattr(a, "account", None) else None
     if a.cmd in ("solve-ex", "verify-ex"):
         from .ex import run_ex
 
-        return run_ex(a, catalog, account)
+        return run_ex(a, catalog, account, credit=credit)
     if a.cmd == "check":
-        return export(load(a.plan), account, a.out, catalog)
+        return export(load(a.plan), account, a.out, catalog, credit=credit)
     if a.cmd == "search":
         return catalog.search(a.query, account)
     if a.cmd == "detail":

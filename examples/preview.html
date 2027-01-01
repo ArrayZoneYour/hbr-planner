@@ -128,6 +128,24 @@ nav a.subactive{color:var(--brand);box-shadow:inset 0 -2px var(--brand)}
   .seat-mode .cell-who {flex-wrap:nowrap;gap:1px}
 }
 @media print {.axis-mode {display:none}}
+
+.mast > div:first-child {min-width:0}
+.mast p .planner {
+  display:inline-block;
+  max-width:100%;
+  margin-inline-start:12px;
+  padding-inline-start:12px;
+  border-inline-start:1px solid var(--rule);
+  color:var(--sub);
+  font-size:13px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+  vertical-align:middle;
+}
+.planner bdi {font-weight:600;color:var(--ink)}
+@media(max-width:730px) {
+  .mast p .planner {display:block;margin:3px 0 0;padding:0;border:0;font-size:12px}
+}
 </style></head><body><main>
 <header class="mast"><div><h1>积分挑战 <em>演示</em><span class="sep"> / </span>先攒够 SP 再开大</h1><p>EX · 不加挑战 <i></i> <b>共 4 动</b></p></div><div class="deadline">虚构演练 · 不可照搬</div></header>
 <nav aria-label="排轴导航"><div class="teams"><a href="#axis">行动总览</a></div><div class="more"><a data-view="roster" href="#roster">配队与技能</a><a data-view="score" href="#score">分数线</a></div></nav>

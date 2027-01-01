@@ -53,7 +53,7 @@ class Problem:
         builds = self.arm.build(team, self.element, picks)
         return Flow(builds, self.ev, self.rule, self.raw, self.config, self.element, self.defines)
 
-    def verify(self, data):
+    def verify(self, data, *, credit=""):
         keys(data, "format inputs party moves")
         if data["format"] != FORMAT or type(data["inputs"]) is not dict:
             raise ValueError("需要 EX 动作提案")
@@ -78,7 +78,7 @@ class Problem:
         rows = simulate(flow, moves)
         plan, ledger = resource_check(self.c, self.a, flow, self.edition, self.target, rows)
         result = measure(flow, rows, self.target)
-        html = build_page(self.c, flow, plan, ledger, result)
+        html = build_page(self.c, flow, plan, ledger, result, credit=credit)
         summary = result["summary"]
         summary.update(
             edition=self.edition, rule=self.rule, turn=rows[-1]["turn"], windows=len(rows)
@@ -102,7 +102,7 @@ class Problem:
         )
         return ledger, result, html
 
-    def solve(self, width):
+    def solve(self, width, *, credit=""):
         integer(width, "搜索宽度", 1, 256)
         counts = Counter()
         best = None
@@ -125,7 +125,7 @@ class Problem:
                     party=picks,
                     moves=[r.export(flow) for r in moves],
                 )
-                output = self.verify(proposal)
+                output = self.verify(proposal, credit=credit)
             except ValueError as exc:
                 reasons.append(str(exc))
                 continue
@@ -152,16 +152,16 @@ class Problem:
         )
 
 
-def run_ex(args, catalog, account):
+def run_ex(args, catalog, account, *, credit=""):
     out = Path(args.out)
     if out.exists():
         raise ValueError("请选择未使用的输出目录，保留原稿")
     problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
     if args.cmd == "solve-ex":
-        proposal, output, search = problem.solve(args.width)
+        proposal, output, search = problem.solve(args.width, credit=credit)
     else:
         proposal = load(args.proposal, limit=512 * 1024)
-        output = problem.verify(proposal)
+        output = problem.verify(proposal, credit=credit)
         search = None
     ledger, result, page = output
     out.mkdir(mode=0o700, parents=True)

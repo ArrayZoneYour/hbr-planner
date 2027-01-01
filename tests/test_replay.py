@@ -4,12 +4,13 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-from hbr.__main__ import EXAMPLES, compare, export
+from hbr.__main__ import EXAMPLES, compare, export, parser, run
 from hbr.account import review_account
 from hbr.cost import effective_cost
 from hbr.files import decode, load
 from hbr.loadout import extra_unlock
 from hbr.mechanics import hit_points
+from hbr.render import model_credit
 from hbr.replay import replay
 from hbr.view import page
 
@@ -41,6 +42,53 @@ class Demo(unittest.TestCase):
     def fails(self, message):
         with self.assertRaisesRegex(ValueError, message):
             self.run_plan()
+
+    def test_model_is_explicit_for_all_three_commands(self):
+        common = ["--account", "a", "--data", "d", "--out", "out"]
+        when = ["--at", "2027-01-01T14:00+09:00", "--event", "108"]
+        for cmd in [["check", "p"], ["solve-ex", *when], ["verify-ex", "p", *when]]:
+            with self.subTest(command=cmd[0]):
+                args = parser().parse_args(cmd + common + ["--model", "Demo", "--model-version", "2"])
+                self.assertEqual(model_credit(args.model, args.model_version), "Demo · 2")
+                args = parser().parse_args(cmd + common + ["--model-version", "2"])
+                with self.assertRaisesRegex(ValueError, "--model"):
+                    run(args)
+
+    def test_model_name_without_version_is_not_a_version_claim(self):
+        self.assertEqual(model_credit("  例子  ", None), "例子 · 版本未确认")
+        html = page(self.plan, self.run_plan(), credit=model_credit(None, None))
+        self.assertNotIn('class="planner"', html)
+        self.assertEqual(html, (EXAMPLES / "preview.html").read_text(encoding="utf-8"))
+
+    def test_model_fields_are_short_printable_text(self):
+        for bad in ["", "   ", "a" * 49, "a\nb", "a\u202eb", "a\x00", False, {}, 1]:
+            with self.subTest(value=bad):
+                with self.assertRaises(ValueError):
+                    model_credit(bad, None)
+                with self.assertRaises(ValueError):
+                    model_credit("Demo", bad)
+
+    def test_credit_is_text_in_title_and_shared_header(self):
+        credit = model_credit('</title><script>x</script>', '4 & "test"')
+        html = page(self.plan, self.run_plan(), credit=credit)
+        self.assertNotIn(credit, html)
+        self.assertIn("<title>&lt;/title&gt;", html)
+        self.assertIn("&lt;/script&gt; · 4 &amp; &quot;test&quot;</bdi>", html)
+        self.assertEqual(Cells(html).scripts, 1)
+        self.assertEqual(html.count('class="planner"'), 1)
+        self.assertLess(html.index('class="planner"'), html.index("</header>"))
+
+    def test_model_label_cannot_change_the_plan_or_ledger(self):
+        original = copy.deepcopy(self.plan)
+        with tempfile.TemporaryDirectory() as tmp:
+            plain, signed = Path(tmp) / "plain", Path(tmp) / "signed"
+            export(self.plan, self.user, plain)
+            export(self.plan, self.user, signed, credit=model_credit("Example", "v1"))
+            self.assertEqual(
+                (plain / "ledger.json").read_bytes(), (signed / "ledger.json").read_bytes()
+            )
+            self.assertIn("Example · v1", (signed / "axis.html").read_text(encoding="utf-8"))
+        self.assertEqual(self.plan, original)
 
     def test_replay_and_real_difference(self):
         report = self.run_plan()

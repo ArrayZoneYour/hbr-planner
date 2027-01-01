@@ -128,3 +128,21 @@ nav a.subactive{color:var(--brand);box-shadow:inset 0 -2px var(--brand)}
   .seat-mode .cell-who {flex-wrap:nowrap;gap:1px}
 }
 @media print {.axis-mode {display:none}}
+
+.mast > div:first-child {min-width:0}
+.mast p .planner {
+  display:inline-block;
+  max-width:100%;
+  margin-inline-start:12px;
+  padding-inline-start:12px;
+  border-inline-start:1px solid var(--rule);
+  color:var(--sub);
+  font-size:13px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+  vertical-align:middle;
+}
+.planner bdi {font-weight:600;color:var(--ink)}
+@media(max-width:730px) {
+  .mast p .planner {display:block;margin:3px 0 0;padding:0;border:0;font-size:12px}
+}

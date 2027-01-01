@@ -69,6 +69,12 @@ python -m hbr prepare --data local/jp --account local/account.json --event 108 -
 
 [一套可复制的对话](docs/ask.md) · [方案字段与时序](docs/plan.md)
 
+#### 在页面标明排轴模型
+
+在 `check`、`solve-ex` 或 `verify-ex` 命令末尾加上 `--model "示例模型" --model-version "1.2"`，把示例替换成这次实际排轴的模型名与版本。浏览器标签、行动总览、配队与技能、分数线共用同一署名。只知道模型名就只传 `--model`，页面会写「版本未确认」。都不填则省略署名。
+
+署名由使用者或提案工具声明，只写进 HTML。工具不探测聊天记录，不从应用版本猜测模型，也不验证身份。复算时请再次传入原提案者的署名，避免把验算者当作排轴者。
+
 ### 4. 核对，再实战
 
 如果走上面的 EX 专用求解，请用 [verify-ex](docs/ex.md)。以下是通用资源检查。假设 AI 把 EX 方案放在 `local/ex.json`。

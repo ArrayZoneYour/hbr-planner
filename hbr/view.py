@@ -133,5 +133,5 @@ def guide(plan, report, catalog=None):
     )
 
 
-def page(plan, report, catalog=None):
-    return render(guide(plan, report, catalog), catalog)
+def page(plan, report, catalog=None, *, credit=""):
+    return render(guide(plan, report, catalog), catalog, credit=credit)

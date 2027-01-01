@@ -200,7 +200,7 @@ def measure(flow, history, target):
     return dict(summary=summary, scenarios=trials, nominal=mid, lowest=floor_run, sensitivity=tests)
 
 
-def build_page(c, flow, plan, ledger, analysis):
+def build_page(c, flow, plan, ledger, analysis, *, credit=""):
     display = guide(plan, ledger, c)
     summary = analysis["summary"]
     windows = analysis["nominal"]["windows"]
@@ -278,4 +278,4 @@ def build_page(c, flow, plan, ledger, analysis):
             ] += f'。中档模拟 {seq}，本动伤害 {w["damage"]:,}，敌方剩余 DP {w["dp"]:,}、HP {max(0,w["hp"]):,}，破坏率 {w["dr"]:g}%'
     display["opening"] = "".join(notes)
     display["stages"] = stages
-    return render(display, c)
+    return render(display, c, credit=credit)
