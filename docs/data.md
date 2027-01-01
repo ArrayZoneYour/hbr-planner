@@ -1,8 +1,14 @@
 # 数据来源和计算范围
 
+## 示范存档与本人存档
+
+`examples/account.json` 是经授权公开的一次完整排轴库存快照。只含角色、风格、技能状态、宝玉习得、部队等级和装备六项。它没有登录功能，不能用于恢复游戏账号。后续修改只保存到自己导出的文件，项目和示例不会跟着改变。示例中未填写的项目不要补成已解锁。
+
+`check-account --data local/jp --account local/my-account.json` 会检查存档结构、角色与风格来源、部队、宝玉和装备。输出仅含汇总和说明。装备总量按已知下限相加，未知数量不计。缺少随机词条的装备记录单列，无法确认的装备可能被求解器跳过。`matches_example` 比较存档内容，忽略 JSON 对象字段顺序和排版，保留实物数组顺序。结果为假也不代表其余字段都已核对。实战前请自行确认养成、技能训练和装备。
+
 ## 公共表
 
-角色、风格、技能、挑战和敌人资料均由使用者另行取得。请遵守 [HBR Quest](https://hbr.quest/) 与权利方的条款。此仓库不含官方素材、第三方原表、他人的游戏方案、个人存档或录像。项目与游戏官方没有隶属关系。
+角色、风格、技能、挑战和敌人资料均由使用者另行取得。请遵守 [HBR Quest](https://hbr.quest/) 与权利方的条款。除持有人授权公开的第 108 期完整游戏库存快照外，个人存档留在本地。仓库不含官方素材、第三方原表、他人的游戏方案或录像。项目与游戏官方没有隶属关系。
 
 手动放置时，文件名和层级按下面的方式安排。各文件直接放在命令指定的同一目录。可以选择 [日服资料目录](https://master.hbr.quest/v1/) 的对应 JSON。无需登录或下载图片。
 
@@ -20,7 +26,7 @@
 2. 把有权使用的静态 WebP 放进**项目根目录**的 `local/icons/`。例如虚构的 `Hero01` 对应 `HeroScout_R3_Thumbnail.webp`，文件位置就是 `local/icons/HeroScout_R3_Thumbnail.webp`。文件名要与表内大小写一致。名称前段限英文字母、数字和下划线，随后是 `_R`、一至两位数字、可选的小写字母和 `_Thumbnail.webp`。不支持路径或链接。
 3. 建议用普通文件，每张不超过 128 KiB，宽高各不超过 512 像素。本机双击打开的录入页由浏览器按文件名读取。排轴导出会另查路径、大小和 WebP 头，跳过符号链接和不符合条件的文件。浏览器解码失败时只显示文字。放入或更换图片后，刷新录入页，或在新目录里重新导出排轴。
 
-不提供图片时全部计算照常运行，所有命令都不下载图片。`axis.html` 只嵌入当前队伍匹配到的图片，可单独离线查看。`workbench` 生成的编辑页包含个人存档及录入需要的本机资料，依赖项目里的脚本、样式和可选图标。请把这些文件留在本机。公开示例仅使用虚构文字。
+不提供图片时全部计算照常运行，所有命令都不下载图片。`axis.html` 只嵌入当前队伍匹配到的图片，可单独离线查看。`workbench` 生成的编辑页包含个人存档及录入需要的本机资料，依赖项目里的脚本、样式和可选图标。请把这些文件留在本机。完整示例使用游戏标识符和养成数值。虚构排轴演示只使用文字。
 
 游戏素材不在项目许可范围内。日服 [二次创作指南](https://www.wfs.games/terms/contents_guideline_heavenburnsred_derivativework.html) 将直接复制原素材等缺少独创性的用途排除在外。[视频及社交平台投稿指南](https://www.wfs.games/terms/contents_guideline_heavenburnsred_streaming.html) 另有创作和署名等要求。这两份指南均注明适用地域为日本国内。分享前请核对所在地和权利方的现行要求。
 
@@ -39,7 +45,7 @@
 }
 ```
 
-角色和风格键来自 `chara_label`、`label`。风格还可填 `orb_complete` 与 `latent_nodes`，例如 `{"str":10,"dex":10}`。这里填 0 到 15 的节点等级，每级增加 2 点基础值，再应用风格倍率。旧格式 `latent_levels` 仍按属性直接加值处理，两个字段不能同时填。装备可分 module、chip、ring、earring、necklace、bracelet、charm、orb、soul。选项可写 str、dex、con、spr、wis、luk、dp、hp、critical_rate。魂等级填 `soul_level`。单件不同词条可写多行，通用账本按 ID 和数量核总库存。[EX 专用工具](ex.md)另核对实际分配的条目序号、各自的随机词条及已开启选项。在「装备持有」中核对各件的基础数值、魂等级和开孔。同名装备按基础属性与开孔逐件显示。后台按原存档的类别和从 1 开始的行号核数，筛选和排序不改变编号。点已单独登记且数量确定为 1 的饰品或魂的孔位更正属性，关闭对话框可取消，确认后还须导出。未登记、锁定和待核的孔不当作已开启。六维属性填 1 至 3，DP、HP 填实际整数，暴击率按百分数录入。已有随机词条、魂等级和合并数量保留，需改动时请编辑本机存档。要区分相同名称的实物，在本机 JSON 中分行记录，`rolls` 与每组 `rng_eff` 对应且从 0 开始。
+角色和风格键来自 `chara_label`、`label`。风格还可填 `orb_complete` 与 `latent_nodes`，例如 `{"str":10,"dex":10}`。这里填 0 到 15 的节点等级，每级增加 2 点基础值，再应用风格倍率。旧格式 `latent_levels` 仍按属性直接加值处理，两个字段不能同时填。装备可分 module、chip、ring、earring、necklace、bracelet、charm、orb、soul。选项可写 str、dex、con、spr、wis、luk、dp、hp、critical_rate。魂等级填 `soul_level`。单件不同词条可写多行，通用账本按 ID 和数量核总库存。[EX 专用工具](ex.md)另核对实际分配的条目序号、各自的随机词条及已开启选项。在「装备持有」中核对各件的基础数值、魂等级和开孔。同名装备按基础属性与开孔逐件显示。后台按原存档的类别和从 1 开始的行号核数，筛选和排序不改变编号。点已单独登记且数量确定为 1 的饰品或魂的孔位更正属性，关闭对话框可取消，确认后还须导出。未登记、锁定和待核的孔不当作已开启。六维属性填 1 至 3，DP、HP 填实际整数，暴击率按百分数录入。数量确定为 1 的单件可改词条或魂等级，随机组需全部选定。需要移除单件时取消勾选，数量记为 0，原有词条、孔位与行序保留，可取消筛选找回。合并数量或未知状态的独立属性不能批量修改。要区分相同名称的实物，在本机 JSON 中分行记录，`rolls` 与每组 `rng_eff` 对应且从 0 开始。
 
 ## 可复算的部分
 
@@ -52,7 +58,7 @@ python -m hbr score --data local/jp --event 108 --mode normal --at 2026-12-28T20
 
 每人可装六种不同属性的吊饰。普通与高级同属性共用一格。录入页按实际属性值区分数量，例如显示力量 +15 就用「Acc.Charm01.F001@15」，不要写强化阶段「@4」。账号的 item_id 和方案的 gear 要用完全相同的键。旧存档若只记了基础 ID 可继续原样核数，不推断具体属性值。其他装备只用基础 ID，@ 不能用作实例编号。
 
-`detail style ID`、`detail skill ID`、`detail gear ID`、`detail enemy ID` 后接 `--data local/jp` 查原始条目。先用 `search` 找 ID。`panel ID --data local/jp --account local/account.json` 按实际等级、突破、称号、转生与已填潜能估算裸装。默认省略训练及跨风格加成，`--all-nodes` 切换为假定已持有风格满训练的情形，不等于游戏菜单实测。装备、支援面板计算另见 `hbr/panel.py`，不会自动选最高配置。
+`detail style ID`、`detail skill ID`、`detail gear ID`、`detail enemy ID` 后接 `--data local/jp` 查原始条目。先用 `search` 找 ID。`panel ID --data local/jp --account local/my-account.json` 按实际等级、突破、称号、转生与已填潜能估算裸装。默认省略训练及跨风格加成，`--all-nodes` 切换为假定已持有风格满训练的情形，不等于游戏菜单实测。装备、支援面板计算另见 `hbr/panel.py`，不会自动选最高配置。
 
 以下是通用工具的范围。`hbr/mechanics.py` 提供攻击、纯智力强化、单次承伤和按段回收算式，调用时要给具体技能分支、面板和边境值。回合检查默认只计原始有效命中和已声明的收益，不自动加入追击、装备回收、暴击、破坏率或连发。部队同步参照[日服说明](https://api.heaven-burns-red.wfs.games/web/announcement/999700264?region=1&language=1&phoneType=4)和[同步等级资料](https://game8.jp/heavenburnsred/841825)。通用行动回放中的同步效果只实现了已核对的两支部队。任务核对可独立读取其他部队的门槛。属性超越参照[机制说明](https://game8.jp/heavenburnsred/752616)。面板取整参考 [hbr_calc_web 的说明实现](https://github.com/RoyWu0922/hbr_calc_web/blob/main/src/engine/whiteStats.ts) 与[数值参考](https://gacha-data.com/heaven-burns-red/stat_calc/)，伤害区间参考[伤害计算资料](https://github.com/hbr-tool/damage-calculator)。外部资料及原代码不随包分发。
 
@@ -64,7 +70,7 @@ python -m hbr score --data local/jp --event 108 --mode normal --at 2026-12-28T20
 
 ```sh
 python -m hbr fetch --event 108 --difficulty 34 --missions --out local/team-data
-python -m hbr squad-missions --team 31B --level 3 --event 108 --at 2027-01-01T18:00+09:00 --difficulty 34 --data local/team-data --account local/account.json
+python -m hbr squad-missions --team 31B --level 3 --event 108 --at 2027-01-01T18:00+09:00 --difficulty 34 --data local/team-data --account local/my-account.json
 ```
 
 - 先看 `requirements` 与 `titles`。称号按同队角色去重。有人没填时合计与缺口均为 `null`，看 `missing` 补数。持有多张风格也只算一人。

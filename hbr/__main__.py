@@ -53,7 +53,12 @@ def parser():
     q.add_argument("--turn", type=int, help="如需反推普通战所需伤害，填写结算回合")
     q.add_argument("--rule", default="none", help="当期有效规则中的局部字母，默认 none")
     q.add_argument("--no-break", action="store_true", help="反推时计入我方无人破盾")
-    q = command("workbench", "生成预载存档的本机编辑页", "data", "account")
+    command("check-account", "检查持有存档，核对与示例的差异，输出汇总", "data", "account")
+    q = command("workbench", "打开示例、空白表或已有存档的本机副本", "data")
+    source = q.add_mutually_exclusive_group(required=True)
+    source.add_argument("--starter", action="store_true", help="从完整示例开始")
+    source.add_argument("--blank", action="store_true", help="从空白存档开始")
+    source.add_argument("--account", type=Path, help="已有存档 JSON")
     q.add_argument("--out", type=Path, required=True, help="项目 local/ 下的新 HTML 文件")
     command("prepare", "生成按期数筛选的本地资料夹", "data", "account", "event", "out")
     command("event", "查看所选时间的挑战规则和敌方参数", "data", "event", "mode")
@@ -163,7 +168,7 @@ def export(plan, account, out, catalog=None, *, credit=""):
 
 def run(a):
     if a.cmd == "demo":
-        return export(load(EXAMPLES / "plan.json"), load(EXAMPLES / "account.json"), a.out)
+        return export(load(EXAMPLES / "plan.json"), load(EXAMPLES / "demo-account.json"), a.out)
     if a.cmd == "fetch":
         from .fetch import fetch
 
@@ -171,10 +176,15 @@ def run(a):
             integer(a.event, "期数", 1, 99999), a.out, missions=a.missions,
             difficulty=integer(a.difficulty, "普通难度", 1, 999),
         )
+    if a.cmd == "check-account":
+        from .workbench import check_account
+
+        return check_account(a.data, a.account)
     if a.cmd == "workbench":
         from .workbench import workbench
 
-        return workbench(a.data, a.account, a.out)
+        source = EXAMPLES / "account.json" if a.starter else a.account
+        return workbench(a.data, source, a.out)
     if a.cmd == "compare":
         return compare(load(a.ledger), load(a.observations))
     credit = model_credit(getattr(a, "model", None), getattr(a, "model_version", None))

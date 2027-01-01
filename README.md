@@ -4,9 +4,55 @@
 
 **源码公开，采用[自定义许可](LICENSE)。** 许可不授予 Anthropic 及其受控实体，任何人都不得将本项目代码、修改稿或片段交给 Claude 或 Anthropic 服务，包括通过第三方模型路由、IDE 和代理。使用前请先核对自己的 AI 工具设置。这份许可基于 MIT 条款，附有额外限制，不属于标准 MIT 或 OSI 开源许可。
 
-## 想直接排 EX
+<a id="start"></a>
 
-先按下方步骤准备本机库存和资料，再看 [EX 求解和复算](docs/ex.md)。`solve-ex` 从现有风格、技能来源、装备和敌方行动搜索一条可操作的轴。`verify-ex` 只接受选人、实物配装和动作，重新检查资源、击杀与模拟得分。当前支持第 108 期这类单体暗弱点、暗超越集中进攻的战术。实测前请核对训练条件。
+## 第一次用，先让 AI 问你用哪份存档
+
+在 GitHub 点 **Code → Download ZIP**，解压。用能读本机目录的 AI 工具打开项目，把这句话发给它。
+
+> 请先读 AGENTS.md。我要排日服第 108 期后半 EX，目标 180 万。先问我想用示例试排、打开网页改成自己的存档，还是从空白开始。有现成存档就用我指定的那份。帮我准备资料和本机页面，排完给我六站位表，逐动写清楚技能、目标和 OD 时机，再用工具复算。
+
+[完整示例](examples/account.json) 是持有人同意公开的第 108 期排轴存档。含 61 名角色、367 个持有风格和 535 件装备，保留未持有、未知属性和各件的开孔记录。[示例目录](examples/) 说明了各文件的用途及一处待核实的戒指孔位。
+
+只想先看页面，可以直接双击 `index.html`。要手动操作或让 AI 生成可编辑的副本，使用 Python 3.10 以上，无需安装第三方库。以下命令在项目根目录运行，Windows 可将 `python` 换为 `py -3`。
+
+### 准备资料
+
+已有相应日服表就直接使用。缺表时先核对[来源与条款](docs/data.md)，有权获取后可以自行放入 `local/jp` 或执行一次下载。只有 `fetch` 会联网，不会上传存档。
+
+```sh
+python -m hbr fetch --event 108 --out local/jp
+```
+
+### 选一个起点
+
+| 你想做什么 | AI 可以怎么做 |
+| --- | --- |
+| 先试排 | 直接运行下方的示例命令，不必登记角色。 |
+| 在示例上修改 | `python -m hbr workbench --starter --data local/jp --out local/roster.html` |
+| 从空白开始 | `python -m hbr workbench --blank --data local/jp --out local/blank.html` |
+| 继续已有存档 | `python -m hbr workbench --account local/my-account.json --data local/jp --out local/edit.html` |
+
+打开生成的网页，点角色名核对养成、开花、潜能和已学宝玉，勾选实际持有的风格和技能来源。按属性区分同名装备，改词条、魂等级和开孔。再核对「部队与提问」里的已解锁等级。**修改示例时，没有改过的项仍沿用示例数值。** 如果差距很大，建议从空白开始。
+
+点「导出账号」，将下载的新文件另存为 `local/my-account.json`。保存前关页会丢失修改。下面的命令会核对存档和资料标识，汇总持有，并提示是否仍与示例相同。请确认后再排自己的轴。
+
+```sh
+python -m hbr check-account --data local/jp --account local/my-account.json
+```
+
+### 用完整示例试排一次
+
+```sh
+python -m hbr solve-ex --data local/jp --account examples/account.json --event 108 --at 2027-01-01T14:00+09:00 --target 1800000 --out local/sample
+python -m hbr verify-ex local/sample/proposal.json --data local/jp --account examples/account.json --event 108 --at 2027-01-01T14:00+09:00 --target 1800000 --out local/sample-check
+```
+
+打开 `local/sample-check/axis.html`。先看「配队与技能」，再按站位逐行动核对。模拟分只适用于所选库存、资料和训练条件。换自己的存档时，**两条命令都换** `--account`，为两次输出各选一个新目录，并让第二条命令读取新提案。换表、换半期或改过持有后都要重新求解。用旧提案混搭新资料会被拒绝。
+
+## 想继续冲分
+
+准备好库存和资料后，参看 [EX 求解和复算](docs/ex.md)。`solve-ex` 从现有风格、技能来源、装备和敌方行动搜索一条可操作的轴。`verify-ex` 只接受选人、实物配装和动作，重新检查资源、击杀与模拟得分。当前支持第 108 期这类单体暗弱点、暗超越集中进攻的战术。实测前请核对训练条件。
 
 只想过线，按上面的默认方式排。想比较两套库存或继续冲分，给 `solve-ex` 加 `--optimize`，保持目标分、挑战和时间一致。它用同一组规则比较各方案的最低模拟分，耗时会增加。详见[如何对比两份库存](docs/ex.md#optimize)。
 
@@ -14,15 +60,15 @@
 
 还没解锁同步时，用 [部队任务核对](docs/data.md#squad-missions) 读取所选日期的积分、恒星战和称号要求。可指定六个位置，检查是否持有、是否同队、是否有重复角色。未填的称号会单列，计算不会借用目标等级的同步收益。
 
-## 先看看成品
+## 没有日服资料也能看的六人演示
 
-在 GitHub 选择 **Code → Download ZIP**，解压后双击 `examples/preview.html`。表格默认前左、前中、前右、后左、后中、后右。点回合名看 SP 和 OD，点「按角色」追踪同一个人。
+双击 `examples/preview.html`。表格默认前左、前中、前右、后左、后中、后右。点回合名看 SP 和 OD，点「按角色」追踪同一个人。
 
 点「配队与技能」按第一动的位置配装。宽屏上每列一人，从主战、支援向下看技能和装备，同一行比较全队的同一部位。点头像或名字看单人配装，左右方向键换人，点「全队对照」返回。小屏直接点前后排的六个位置换人。缺少头像也可用姓名选人。
 
-示例中的人物和招式均为虚构。铃音只有 8 SP，两个技能要 6 和 7。先开 OD1 补 5，第一招之后刚好剩 7。把开场 SP 改成 7，第二行动就会报错。这个例子演示为什么要把追加单列。
+这份演示使用 `examples/demo-account.json`。演示中的人物和招式均为虚构。铃音只有 8 SP，两个技能要 6 和 7。先开 OD1 补 5，第一招之后刚好剩 7。把开场 SP 改成 7，第二行动就会报错。这个例子演示为什么要把追加单列。
 
-愿意跑一下的话，在解压后的项目目录打开终端。只需 Python 3.10 以上，无需安装第三方库。Windows 可以把 `python` 换成 `py -3`，其他系统也可用 `python3`。
+也可以在本机运行演示。
 
 ```sh
 python -m hbr demo --out local/demo
@@ -31,40 +77,20 @@ python -m hbr compare local/demo/ledger.json examples/observations.json
 
 打开 `local/demo/axis.html`。第二个命令将示例录像读数与账本对照，返回第 2 行角色 b 选招前预计 7 SP、实际 6 SP。每次输出要用新目录，保留旧稿便于复盘。
 
-## 用自己的库存试一次
+## 按自己的库存准备其他任务
 
-### 1. 准备日服资料
+### 手动从浏览器开始
 
-下面复现第 108 期前半。游戏数据、图标和立绘不在仓库里。先阅读[数据来源和使用范围](docs/data.md)。在有权获取并遵守来源条款的前提下，可以自行放置 JSON，或显式执行一次下载。
+双击根目录的 `index.html`，可选择 `examples/account.json` 作为起点，或导入自己已有的存档，也可以直接从空白登记。由于本地浏览器需要你主动选择文件，接着请一次选中 `local/jp` 中的 JSON。至少需要 `styles.json`，繁中名称需要 `zhTW.json`，完整装备需要 `accessories.json`、`boosters.json` 和 `chips.json`。如果 AI 已生成编辑页，就可以直接打开，不用重复选文件。
 
-```sh
-python -m hbr fetch --event 108 --out local/jp
-```
-
-只有 `fetch` 会请求 HBR Quest 的公共资料。它按顺序获取本期两种模式用到的表，不读账号、不访问游戏、不自动重试。其他命令和录入页面在本机离线运行。
-
-### 2. 登记队伍候选
-
-双击项目根目录的 `index.html`，点「选择资料表」，可一次选中 `local/jp` 下的 JSON。至少需要 `styles.json`，同时选 `zhTW.json` 可显示繁中名字。勾选持有风格，填突破，点角色名填养成。只需录入想用的角色，至少六名不同角色。跨风格技能的来源也要勾选。
-
-点角色名后可展开潜能和已习得宝玉技能。潜能填游戏内的节点等级。再填「装备持有」和「部队与提问」。点「导出账号」，把下载的 `account.json` 放到项目的 `local/` 下。页面不保存浏览历史或自动备份，下次可点「导入存档」。没有游戏登录步骤。
-
-#### 已有存档怎么改
-
-从项目根目录运行下面这条命令，双击生成的 `local/我的持有.html` 可直接编辑一份副本。这个页面要和项目放在一起。原档会保留。修改后点「导出账号」，将新文件另存为 `local/test.json`，在排轴命令中把 `--account` 换成新路径并使用新输出目录。原提案绑定生成时的库存，改了库存要重新求解。
-
-```sh
-python -m hbr workbench --data local/jp --account local/account.json --out local/我的持有.html
-```
-
-#### 风格图标可选
+### 风格图标可选
 
 不放图也可以登记、求解和验算。如果有权使用相应缩略图，按 [本机映射规则](docs/data.md#icons) 将同名 WebP 放入项目的 `local/icons/`。每个风格单独对应一张图，可以只放常用的。录入页、行动轴和配队页会显示已有图片。工具不下载图片，缺图时保留文字。生成的个人排轴包含用到的缩略图，离线打开一个 HTML 就能看。请勿把私人文件发到公开仓库。
 
-### 3. 让自己的 AI 排轴
+### 准备普通与 EX 的资料
 
 ```sh
-python -m hbr prepare --data local/jp --account local/account.json --event 108 --at 2026-12-28T20:00+09:00 --out local/108
+python -m hbr prepare --data local/jp --account local/my-account.json --event 108 --at 2026-12-28T20:00+09:00 --out local/108
 ```
 
 示例日期固定在日服第 108 期前半。换一期时连日期、时区和输出目录一起改。切换半期时重新生成资料。先检查 `local/108` 的内容，确认你允许 AI 看到哪些资料。它含个人持有信息，请勿发到公开 Issue。建议让可读取本机文件的 AI 在本目录操作。网页对话可先给它目录中的问题、规则和少数候选，再按需要补资料。无需把整个项目、游戏截图或登录信息传给模型。
@@ -83,12 +109,12 @@ python -m hbr prepare --data local/jp --account local/account.json --event 108 -
 
 署名由使用者或提案工具声明，只写进 HTML。工具不探测聊天记录，不从应用版本猜测模型，也不验证身份。复算时请再次传入原提案者的署名，避免把验算者当作排轴者。
 
-### 4. 核对，再实战
+### 核对，再实战
 
 如果走上面的 EX 专用求解，请用 [verify-ex](docs/ex.md)。以下是通用资源检查。假设 AI 把 EX 方案放在 `local/ex.json`。
 
 ```sh
-python -m hbr check local/ex.json --data local/jp --account local/account.json --out local/ex-01
+python -m hbr check local/ex.json --data local/jp --account local/my-account.json --out local/ex-01
 ```
 
 成功后打开 `local/ex-01/axis.html`，看配队、技能和选招顺序。账本在 `ledger.json`。在第一次和实战不一致的地方记一笔，用 `compare` 对照。若命令退出码为 2，先检查错误行，无须继续试打。
@@ -105,4 +131,4 @@ python -m hbr check local/ex.json --data local/jp --account local/account.json -
 
 这是人工与 AI 合作的规划工具。不会替你控制游戏，不内置模型，也未提供适用于所有关卡的全自动全局最优求解。公式、资料来源、限制和更多命令见 [数据与计算](docs/data.md)。
 
-本地测试用 `python -m unittest discover -s tests`。公开贡献只用合成样本。不要提交个人存档、游戏资产、录像、密码或 AI 对话。
+本地测试用 `python -m unittest discover -s tests`。除上述已授权的固定示例外，公开贡献只用合成样本。不要提交个人存档、游戏资产、录像、密码或 AI 对话。

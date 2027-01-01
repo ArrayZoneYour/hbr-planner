@@ -32,7 +32,7 @@ function count(){
   const n=Object.values(account.styles).filter(v=>v.owned).length;
   const total=Object.values(account.equipment).flat().reduce((s,e)=>s+e.quantity,0);
   $("summary").textContent="已持有 "+n+" 个风格 · 已录 "+total+" 件装备";
-  $("save").disabled=!n;
+  $("save").disabled=!n||!cards.length;
 }
 function change(){
   dirty=true;
@@ -164,7 +164,7 @@ function rowCard(card){
     focusCard(card);
     if(matchMedia("(max-width:920px)").matches)$("detail").scrollIntoView({block:"nearest"});
   };
-  who.append(el("small",card.team+" · "+card.id));
+  who.append(el("small",card.team));
   cell(tr,who);
   cell(tr,el("b",card.tier)).append(card.style);
   const lb=number(card.id+" 突破",rec.breakthrough,0,caps[card.tier],v=>setValue(rec,"breakthrough",v));
@@ -207,7 +207,10 @@ function gemText(g){
 }
 function attributes(raw,row){
   const names={Power:"力",Dexterity:"巧",Toughness:"体",Spirit:"精",Wisdom:"智",Luck:"运",Dp:"DP",Hp:"HP",Sp:"SP"};
-  const picked=(row.rolls||[]).map((id,i)=>raw.rng_eff?.[i]?.[id]);
+  const amount=row.item_id?.split("@")[1];
+  const picked=amount&&raw.rng_eff?.length===1
+    ?[raw.rng_eff[0].find(e=>String(e.value?.[0])===amount)]
+    :(row.rolls||[]).map((id,i)=>raw.rng_eff?.[i]?.[id]);
   const parts=[];
   for(const e of [...(raw.effects||[]),...picked]){
     if(e&&Object.hasOwn(names,e.type)&&["RealNumber","Addition"].includes(e.value_type)&&!e.condition&&Number.isFinite(e.value?.[0]))
@@ -276,8 +279,63 @@ function socketStrip(item,row,ref){
     if(gem?.state==="open")node.className="filled";
     line.append(node);
   }
-  if(!single)line.append(el("small","请先按件登记"));
+  if(!single&&row.quantity)line.append(el("small","请先按件登记"));
   return line;
+}
+function rollLabel(effect){
+  if(effect.type==="PassiveSkill"&&!effect.condition)return effect.skill?.desc;
+  const roles={"IsAttacker()":"攻击手","IsBreaker()":"破盾手","IsBlaster()":"破坏手","IsHealer()":"治疗","IsDefender()":"防御","IsBuffer()":"增益","IsDebuffer()":"减益"};
+  const stat={Power:"力量",Dexterity:"灵巧",Toughness:"体力",Spirit:"精神",Wisdom:"智力",Luck:"运气",Dp:"DP",Hp:"HP",Sp:"SP"}[effect.type];
+  const val=effect.value?.[0];
+  if(!stat||!Number.isFinite(val)||!["RealNumber","Addition"].includes(effect.value_type))return;
+  if(effect.condition&&!Object.hasOwn(roles,effect.condition))return;
+  return (effect.condition?roles[effect.condition]+" · ":"")+stat+" +"+val;
+}
+function tune(item,row,ref){
+  const groups=item.raw.rng_eff||[],f=el("form"),doc=el("dialog"),inputs=[];
+  doc.className="gear-dialog";
+  doc.setAttribute("aria-label","核对单件属性");
+  f.append(el("h2",item.name),el("p","只更改这件装备。孔位单独保存。"));
+  const soul=item.group==="soul",current=row.rolls||[];
+  if(soul){
+    const rank=el("select");inputs.push(rank);
+    rank.append(opt("","未填"),...[0,1,2,3,4,5].map(n=>opt(n,"Lv."+n)));
+    rank.value=row.soul_level??"";
+    field(f,"魂等级",rank);
+  }else{
+    for(const [i,values] of groups.entries()){
+      const entry=el("select"),labels=values.map(rollLabel);
+      if(!labels.length||!labels.every(s=>typeof s==="string"&&s.trim())||new Set(labels).size!==labels.length){
+        notify("这件装备的词条无法完整区分，请核对原表。",true);
+        return;
+      }
+      entry.append(opt("","请选择"),...labels.map((v,n)=>opt(n,v)));
+      entry.value=current[i]??"";
+      entry.required=true;
+      field(f,"词条 "+(i+1),entry);
+      if(labels.some(v=>v.length>16)){
+        const note=el("p");
+        entry.onchange=()=>{note.textContent=labels[entry.selectedIndex-1]||""};
+        entry.onchange();f.append(note);
+      }
+      inputs.push(entry);
+    }
+  }
+  const cancel=el("button","取消"),apply=el("button","应用到此件"),actions=el("div"),err=el("p");
+  err.className="error";err.setAttribute("role","alert");
+  cancel.type="button";cancel.onclick=()=>doc.close();apply.type="submit";apply.className="primary";
+  actions.append(cancel,apply);f.append(err,actions);
+  f.onsubmit=event=>{
+    event.preventDefault();
+    if(!copies(item).includes(row)||row.quantity!==1||(row.count_status??"exact")!=="exact"){
+      err.textContent="库存已变化，请取消并重新选择实物。";return;
+    }
+    if(soul)setValue(row,"soul_level",inputs[0].value===""?null:Number(inputs[0].value));
+    else row.rolls=inputs.map(input=>Number(input.value));
+    doc.close();change();render();$(ref+"-tune")?.focus({preventScroll:true});
+  };
+  doc.onclose=()=>doc.remove();
+  doc.append(f);document.body.append(doc);doc.showModal();
 }
 function rowItem(item){
   const instances=copies(item),body=document.createDocumentFragment();
@@ -291,14 +349,37 @@ function rowItem(item){
     function detail(){
       const ref=row&&gemGroups.has(item.group)?item.group+"/"+(account.equipment[item.group].indexOf(row)+1):"";
       tr.dataset.ref=ref;
-      const stats=attributes(item.raw,row||{}).split("　").filter(Boolean);
+      const stats=attributes(item.raw,row||{item_id:item.id}).split("　").filter(Boolean);
       base.replaceChildren(...stats.map(v=>el("span",v)));
+      if(ref&&row.quantity===1&&(row.count_status??"exact")==="exact"&&(item.group==="soul"||item.raw.rng_eff?.length)){
+        const edit=el("button",item.group==="soul"?"改等级":"改词条");
+        edit.type="button";edit.id=ref+"-tune";edit.className="tune";
+        edit.setAttribute("aria-label",edit.textContent+" "+item.name+" "+stats.join(" "));
+        edit.onclick=()=>tune(item,row,ref);
+        base.append(edit);
+      }
       gems.replaceChildren(socketStrip(item,row,ref));
     }
     detail();
-    if(instances.length>1||row&&(row.options||row.rolls||row.soul_level!=null||(row.count_status??"exact")!=="exact")){
+    const exact=(row?.count_status??"exact")==="exact";
+    const individual=row&&(instances.length>1||row.options?.length||row.rolls?.length||row.soul_level!=null);
+    if(!exact||individual&&row.quantity>1){
       const display=row.count_status==="unknown"?"待核":(row.count_status==="at_least"?"≥ ":"")+row.quantity;
       cell(tr,el("span",display));
+    }else if(individual){
+      const label=el("label"),tick=el("input");
+      label.className="included";
+      tick.type="checkbox";tick.checked=!!row.quantity;
+      tick.setAttribute("aria-label",["持有",item.name,attributes(item.raw,row),...(row.options||[]).map(gemText)].join(" "));
+      label.append(tick,"持有");
+      tr.classList.toggle("excluded",!tick.checked);
+      tick.onchange=()=>{
+        row.quantity=tick.checked?1:0;
+        change();
+        if(!tick.checked&&$("own").checked)render();
+        else{tr.classList.toggle("excluded",!tick.checked);detail()}
+      };
+      cell(tr,label);
     }else{
       cell(tr,number(item.name+" 数量",row?.quantity??0,0,99999,v=>{
         if(!row){
@@ -452,48 +533,85 @@ async function read(file){
   if(!file||file.size>48*1024*1024)throw Error("请选择 48 MB 内的 JSON");
   return JSON.parse(await file.text());
 }
+let sourceMode="blank", generation=0;
+function setOrigin(mode){
+  sourceMode=mode;
+  $("origin").textContent=mode==="starter"?"示例副本":mode==="personal"?"导入的存档":"新存档";
+  $("origin").hidden=false;
+  $("context").textContent=mode==="starter"?
+    "这是第 108 期的示例库存。请核对角色、装备和部队等级。两枚深渊戒指有一孔待核。":
+    "只在当前页面编辑。导出后请另存新文件，原档会保留。";
+  $("reset").hidden=mode!=="starter";
+  $("onboard").hidden=true;$("tools").hidden=false;
+  $("instructions").hidden=!!cards.length;
+  const visible=new Set(gear.map(i=>i.id));
+  const unseen=Object.values(account.equipment).flat().filter(item=>
+    (item.quantity||item.count_status==="unknown")&&!visible.has(item.item_id)).length;
+  $("missing").textContent=cards.length&&unseen?
+    "还有 "+unseen+" 条装备记录缺少对应资料，导出会保留。请补选饰品、增幅器和芯片表。":"";
+  $("book").hidden=!cards.length;
+  $("question").value=mode==="starter"?
+    "请先问我想试排第 108 期示例，还是要用我改好的个人存档。核对存档后，按日服第 108 期后半 EX、180 万目标，列出配装和前后排每动的操作，用项目工具独立复算。":
+    "请用我确认的 local/my-account.json 和本机资料，排日服第 108 期后半 EX，目标 180 万。按六个站位写清每动，列出配装、技能、目标和 OD 时机，用项目工具复算。";
+}
+function replaceSave(next,mode){
+  const items=inventory(tables,next);
+  if(dirty&&!confirm("当前有未导出的修改。放弃这些修改并切换存档？"))return;
+  account=next;gear=items;selected=null;dirty=false;
+  setOrigin(mode);
+  tab("cards");
+  notify(cards.length?"已载入。修改后请点「导出账号」。":"已读入存档。现在请选择 local/jp 中的资料表。");
+}
 $("source").onchange=async event=>{
+  const id=++generation;
   try{
     const incoming={};
-    for(const f of event.target.files){
+    for(const f of Array.from(event.target.files)){
       if(!/^(styles|zhTW|accessories|boosters|chips)\.json$/.test(f.name))continue;
       incoming[f.name.slice(0,-5)]=await read(f);
     }
+    if(id!==generation)return;
+    if(!Object.keys(incoming).length)throw Error("请从日服资料目录选择 JSON。");
     const next={...tables,...incoming};
     const newCards=shape(next),newGear=inventory(next);
     checkAccount(account,newCards);
     tables=next;cards=newCards;gear=newGear;
-    $("onboard").hidden=true;$("book").hidden=false;
     selected=null;
+    setOrigin(sourceMode);
     tab("cards");
-    notify("本机已载入 "+cards.length+" 个风格、"+gear.length+" 件装备。未填写的数值保留为未知。");
-  }catch(e){notify("未导入。"+e.message,true)}
+    notify("已加载 "+cards.length+" 个风格。点角色名核对养成，未填项保留为未知。");
+  }catch(e){if(id===generation)notify("未导入。"+e.message,true)}
   finally{event.target.value=""}
 };
-$("input").onchange=async event=>{
+async function importSave(event){
+  const id=++generation;
   try{
-    const next=checkAccount(await read(event.target.files[0]),cards);
-    if(dirty&&!confirm("当前页有未导出修改。确认用存档替换？"))return;
-    gear=inventory(tables,next);
-    account=next;selected=null;dirty=false;
-    tab("cards");
-    notify(cards.length?"已恢复本地存档。":"已读取存档，请继续选择日服资料表。");
-  }catch(e){notify("未导入。"+e.message,true)}
+    const raw=await read(event.target.files[0]);
+    if(id!==generation)return;
+    const next=checkAccount(raw,cards);
+    replaceSave(next,event.target.id==="example"?"starter":"personal");
+  }catch(e){if(id===generation)notify("未导入。"+e.message,true)}
   finally{event.target.value=""}
+}
+$("input").onchange=$("example").onchange=importSave;
+$("tables").onclick=$("empty").onclick=()=>$("source").click();
+$("restore").onclick=$("resume").onclick=()=>$("input").click();
+$("sample").onclick=()=>$("example").click();
+$("reset").onclick=()=>{
+  if(!dirty&&!confirm("从空白开始？将移除当前页的示例持有，保留资料表和原文件。"))return;
+  generation++;
+  replaceSave(fresh(),"blank");
 };
-$("tables").onclick=()=>$("source").click();
-$("restore").onclick=()=>$("input").click();
 $("save").onclick=()=>{
   const data=JSON.stringify(exportAccount(),null,2)+"\n";
   const url=URL.createObjectURL(new Blob([data],{type:"application/json"}));
-  const link=el("a");link.href=url;link.download="account.json";
+  const link=el("a");link.href=url;link.download=sourceMode==="personal"?"account.json":"my-account.json";
   link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
   dirty=false;
-  notify("已请求下载 account.json。请确认文件已保存，再关闭页面。");
+  notify("已请求下载 "+link.download+"。请确认文件已保存，再关闭页面。");
 };
 $("find").oninput=$("group").onchange=$("own").onchange=render;
 document.querySelectorAll("[data-tab]").forEach(btn=>btn.onclick=()=>tab(btn.dataset.tab));
-$("question").value="帮我按我现在的角色和装备，排一下《绯染天空》日服第 108 期普通和 EX 的轴。普通先打到 300 万解锁 EX，EX 拿齐单次奖励，能冲 200 万更好。大概两小时后用，按前后排站位写清楚每一步。";
 $("selectAll").onclick=()=>{$("question").focus();$("question").select()};
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=true}});
 const initial=$("initial");
@@ -504,9 +622,9 @@ if(initial){
     const snapshot=checkAccount(seed.account,options);
     const items=inventory(seed.tables,snapshot);
     tables=seed.tables;cards=options;account=snapshot;gear=items;
-    $("onboard").hidden=true;$("book").hidden=false;
+    setOrigin(seed.mode||"personal");
     tab("cards");
-    notify("已载入本机副本。修改后点「导出账号」，即可用新存档重新排轴。");
+    notify("点角色名核对养成与宝玉，修改后请点「导出账号」。");
   }catch(e){notify("未载入副本。"+e.message,true)}
   initial.remove();
 }

@@ -4,6 +4,18 @@
 
 只排 EX 时，先读 [EX 求解与交叉核对](ex.md)，沿用本文的个人库存与实战反馈原则。
 
+## 第一次对话
+
+> 我要让你帮我配队和排轴。先读 AGENTS.md 和 README，问我准备用哪份存档。我不会改 JSON，请直接给我本机可编辑的网页。
+
+如果没有指定存档，AI 只需先问一个问题。
+
+> 想先用第 108 期示例试排，还是要我打开网页，帮你改成自己的存档？也可以从空白开始，或告诉我已有存档的位置。
+
+- **试排**时直接用 `examples/account.json`，注明示例条件与模拟分。无需创建个人存档。
+- **想修改**时按[起步步骤](../README.md#start)生成预填网页。希望自己录入就生成空白页，有自己的存档就从指定文件生成副本。给玩家可点开的本机链接，等待本人导出。
+- **导出之后**用 `check-account` 核对并汇总。若与示例完全相同，先确认玩家是否真要用这份库存。即使只有一处差异也不能说明其余项目都符合本人持有。问清尚未核对的项目，不代填。只用玩家选定的文件重新排轴。
+
 ## 我会怎样问
 
 > 帮我按我现在的角色和装备，排一下《绯染天空》日服第 108 期普通和 EX 的轴。普通先打到 300 万解锁 EX，EX 拿齐单次奖励，能冲 200 万更好。大概两小时后用，按前后排站位写清楚每一步。
@@ -21,8 +33,8 @@
 让能访问本地目录的工具先做筛选。给网页模型的资料可以缩小到当期挑战、敌人和少量候选。确认服务条款与自己愿意分享的内容，再提供必要的数值。不要发游戏登录凭据。
 
 ```sh
-python -m hbr search 31C --data local/jp --account local/account.json
-python -m hbr teams examples/team.json --data local/jp --account local/account.json
+python -m hbr search 31C --data local/jp --account local/my-account.json
+python -m hbr teams examples/team.json --data local/jp --account local/my-account.json
 python -m hbr event --data local/jp --event 108 --mode ex --at 2026-12-28T20:00+09:00
 ```
 

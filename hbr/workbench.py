@@ -6,6 +6,7 @@ from pathlib import Path
 from .account import review_account
 from .catalog import indexed
 from .files import load, write
+from .panel import charm_slot, item_slot
 from .portraits import PROJECT, thumbnail_name
 
 
@@ -22,6 +23,14 @@ def card(row):
         entry["parts"] = [subset(p, "skill_type") for p in skill.get("parts", [])]
         result["skills"].append(entry)
     return result
+
+
+def option(effect, keys):
+    """Keep only a visible description for distinguishing passive roll choices."""
+    selected = subset(effect, keys)
+    if effect.get("type") == "PassiveSkill" and effect.get("skill"):
+        selected["skill"] = subset(effect["skill"], "desc")
+    return selected
 
 
 def tables(data):
@@ -54,7 +63,7 @@ def tables(data):
                     keys = "type value value_type condition"
                     item["effects"] = [subset(e, keys) for e in row.get("effects", [])]
                     item["rng_eff"] = [
-                        [subset(e, keys) for e in options] for options in row.get("rng_eff", [])
+                        [option(e, keys) for e in options] for options in row.get("rng_eff", [])
                     ]
                 if row["label"].startswith("Acc.Orb"):
                     item["skill"] = [subset(s, "label name") for s in row.get("skill", [])]
@@ -63,6 +72,82 @@ def tables(data):
     if not selected["styles"]:
         raise ValueError("风格表为空")
     return selected
+
+
+def example_matches(account):
+    """A byte-for-byte copy or a reformatted example is still only an example."""
+    example = PROJECT / "examples" / "account.json"
+    if example.parent.is_symlink() or example.is_symlink() or not example.is_file():
+        raise ValueError("无法核对示例，请恢复原始示例文件")
+    return account == load(example)
+
+
+def check_account(data, account_path):
+    """Summarize locally. Do not print individual holdings or infer the player's identity."""
+    account = load(account_path)
+    parts = tables(Path(data))
+    styles = indexed(parts["styles"])
+    stock = review_account(account, styles)
+    owned = [styles[k] for k, row in account["styles"].items() if row["owned"]]
+    people = {row["chara_label"] for row in styles.values()}
+    if set(account.get("characters", {})) - people:
+        raise ValueError("角色不在当前风格表，请核对资料版本")
+    if set(account.get("squad_sync", {})) - {row.get("team") for row in styles.values()}:
+        raise ValueError("部队不在当前风格表，请核对同步等级")
+    for key in account.get("skill_state", {}):
+        who, field = key.split("|")
+        if who not in (styles if field == "slots" else people):
+            raise ValueError("技能格或大师技能的角色与风格表不符")
+    equipment = account.get("equipment", {})
+    items = {}
+    for category in ("accessories", "boosters", "chips"):
+        for key, item in indexed(parts.get(category, [])).items():
+            if key in items:
+                raise ValueError("装备表有重复标识")
+            items[key] = dict(item, kind=category)
+    for key in account.get("orb_activation", {}):
+        who, item = key.split("|")
+        if who not in people or item not in items or not item.startswith("Acc.Orb"):
+            raise ValueError("请核对角色和宝玉技能，确认饰品表已加载")
+    unchecked = 0
+    for group, entries in equipment.items():
+        for row in entries:
+            base, sep, amount = row["item_id"].partition("@")
+            if base not in items:
+                raise ValueError("装备不在本地资料中，请核对饰品、增幅器与芯片表")
+            raw = items[base]
+            slot = item_slot(raw)
+            if group != slot and not (group == "module" and slot in ("booster", "chip")):
+                raise ValueError("装备分类与本地资料不匹配")
+            if sep:
+                if slot != "charm" or not amount:
+                    raise ValueError("请核对吊饰的实际数值")
+                charm_slot(raw, amount)
+            elif row["quantity"] and row.get("count_status") != "unknown":
+                rolls = row.get("rolls", [])
+                options = raw.get("rng_eff", [])
+                if not rolls and options:
+                    unchecked += 1
+                elif len(rolls) != len(options) or any(
+                    n >= len(choices) for n, choices in zip(rolls, options)
+                ):
+                    raise ValueError("随机词条与资料表不符，请逐件核对")
+    same = example_matches(account)
+    return {
+        "matches_example": same,
+        "characters_owned": len({row["chara_label"] for row in owned}),
+        "styles_owned": len(owned),
+        "styles_recorded": len(account["styles"]),
+        "equipment_rows": sum(len(rows) for rows in equipment.values()),
+        "equipment_minimum": sum(stock.values()),
+        "items_missing_rolls": unchecked,
+        "orb_skills_learned": sum(v is True for v in account.get("orb_activation", {}).values()),
+        "note": (
+            "与示例完全相同。用于本人排轴前请先确认。"
+            if same
+            else "存档结构与资料标识已检查。请确认持有、孔位和实际养成。"
+        ),
+    }
 
 
 def workbench(data, account_path, out):
@@ -77,17 +162,21 @@ def workbench(data, account_path, out):
     ):
         raise ValueError("请在项目 local/ 目录下指定一个新的 .html 文件")
     selected = tables(Path(data))
-    account = load(account_path)
+    example = PROJECT / "examples" / "account.json"
+    if account_path is None:
+        account, mode = {"styles": {}}, "blank"
+    else:
+        mode = "starter" if Path(account_path).absolute() == example else "personal"
+        if mode == "starter" and (example.is_symlink() or example.parent.is_symlink()):
+            raise ValueError("请使用原始示例文件")
+        account = load(account_path)
     review_account(account, indexed(selected["styles"]))
     template = (PROJECT / "index.html").read_text(encoding="utf-8")
     template = template.replace('href="', 'href="../').replace(
         'src="workbench.js"', 'src="../workbench.js"'
     )
-    template = template.replace(
-        "手动登记这次打算用的风格和装备。", "正在编辑本机存档的副本。原文件会保留。"
-    )
     state = json.dumps(
-        {"tables": selected, "account": account},
+        {"tables": selected, "account": account, "mode": mode},
         ensure_ascii=False,
         separators=(",", ":"),
         allow_nan=False,
@@ -102,4 +191,8 @@ def workbench(data, account_path, out):
             marker, f'<script type="application/json" id="initial">{state}</script>\n{marker}'
         ),
     )
-    return {"page": str(out), "note": "本页含个人存档。只在本机打开，修改后点「导出账号」。"}
+    return {
+        "page": str(out),
+        "mode": mode,
+        "note": "在本机打开网页。修改后点「导出账号」，另存新文件。原档不变。",
+    }

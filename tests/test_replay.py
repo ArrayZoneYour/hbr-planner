@@ -33,7 +33,7 @@ class Cells(HTMLParser):
 class Demo(unittest.TestCase):
     def setUp(self):
         self.plan = load(EXAMPLES / "plan.json")
-        self.user = load(EXAMPLES / "account.json")
+        self.user = load(EXAMPLES / "demo-account.json")
         self.rows = self.plan["rows"]
         self.actors = self.plan["members"]
 

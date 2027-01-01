@@ -100,7 +100,7 @@ class LocalIcons(unittest.TestCase):
 
     def test_style_bound_to_character_and_seat(self):
         plan = load(EXAMPLES / "plan.json")
-        ledger = replay(plan, load(EXAMPLES / "account.json"))
+        ledger = replay(plan, load(EXAMPLES / "demo-account.json"))
         layout = guide(plan, ledger)
         catalog = SimpleNamespace(styles={"Samplea": self.card, "Other": {"image": SECOND}})
         old = render(layout, catalog)

@@ -1,16 +1,16 @@
 # 让 AI 用自己的账号排 EX
 
-准备好本地库存和资料后，给一个全新会话发下面这段话。使用符合[许可](../LICENSE)的工具。只给项目目录的访问权，确认自己愿意向所选模型提供哪些游戏库存信息。
+首次使用可先让 AI [询问存档并生成编辑页](../README.md#start)。准备好本地库存和资料后，给一个全新会话发下面这段话。使用符合[许可](../LICENSE)的工具。只给项目目录的访问权，确认自己愿意向所选模型提供哪些游戏库存信息。
 
-> 请按 local/account.json 的库存和 local/jp 的资料，帮我排《绯染天空》日服第 108 期后半 EX 的队伍和行动轴，目标 180 万分以上。按前后排左中右写清每动，告诉我装备、技能和需要手动按的时机。用项目工具复算，把提案和六站位页面留在 local/answer，说明还要进游戏核对什么。
+> 请按 local/my-account.json 的库存和 local/jp 的资料，帮我排《绯染天空》日服第 108 期后半 EX 的队伍和行动轴，目标 180 万分以上。按前后排左中右写清每动，告诉我装备、技能和需要手动按的时机。用项目工具复算，把提案和六站位页面留在 local/answer，说明还要进游戏核对什么。
 
 ## 先求解，再独立复算
 
 在项目根目录运行。日期选定日服后半规则，两次使用相同时间。Windows 也可以用 `py -3`。
 
 ```sh
-python -m hbr solve-ex --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/account.json --out local/answer
-python -m hbr verify-ex local/answer/proposal.json --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/account.json --out local/recheck
+python -m hbr solve-ex --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/my-account.json --out local/answer
+python -m hbr verify-ex local/answer/proposal.json --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/my-account.json --out local/recheck
 ```
 
 - 默认目标取当前 EX 的最高单次奖励。默认在敌方全能力增幅中取加分最高的一项。可用 `--rule` 和 `--target` 指定其他适用条件，复算时保持一致。
@@ -29,7 +29,7 @@ python -m hbr verify-ex local/answer/proposal.json --event 108 --at 2027-01-01T1
 想冲分或比较改动，先从同一份存档另存一份 `local/test.json`，每次只调一项。给两次 `solve-ex` 都加 `--optimize`。例如在第 108 期后半使用挑战 D，目标维持 180 万。
 
 ```sh
-python -m hbr solve-ex --optimize --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/account.json --rule D --target 1800000 --out local/before
+python -m hbr solve-ex --optimize --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/my-account.json --rule D --target 1800000 --out local/before
 python -m hbr solve-ex --optimize --event 108 --at 2027-01-01T14:00+09:00 --data local/jp --account local/test.json --rule D --target 1800000 --out local/after
 ```
 
@@ -43,7 +43,7 @@ python -m hbr solve-ex --optimize --event 108 --at 2027-01-01T14:00+09:00 --data
 
 - 来自其他风格的技能会在能确定唯一来源时写出风格名。标「已习得」的宝玉技可以直接带，标「装备」的按宝玉栏准备。大师技能单独注明。
 - 先看增幅器与芯片数量，再核对戒指、耳环、手环、项链、专属魂、宝玉与吊饰。同名装备先对基础属性，再对附加词条的合计。「—」表示方案没有指定该槽。显示的是便于辨认装备的属性，完整配装以 `proposal.json` 指向的存档记录为准。
-- 通用 `check` 页只显示已写入的技能和装备，不推测未指定的支援、随机属性或附加词条。示例没有实物资料，用虚构代号示意。
+- 通用 `check` 页只显示已写入的技能和装备，不推测未指定的支援、随机属性或附加词条。六人虚构演示没有实物资料。
 
 ## 给排轴页署名
 
