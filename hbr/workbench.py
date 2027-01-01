@@ -58,7 +58,7 @@ def option(effect, keys):
     return selected
 
 
-def tables(data):
+def tables(data, *, reader=load):
     """Keep the fields used by the editor. Never walk the input directory."""
     selected = {}
     for name in ("styles", "zhTW", "accessories", "boosters", "chips"):
@@ -67,7 +67,7 @@ def tables(data):
             continue
         if path.is_symlink():
             raise ValueError("请提供普通 JSON 文件")
-        raw = load(path)
+        raw = reader(path)
         if name == "styles":
             selected[name] = [card(r) for r in raw]
         elif name == "zhTW":
@@ -109,8 +109,11 @@ def example_matches(account):
 
 def check_account(data, account_path):
     """Summarize locally. Do not print individual holdings or infer the player's identity."""
-    account = load(account_path)
-    parts = tables(Path(data))
+    return check_snapshot(load(account_path), tables(Path(data)))
+
+
+def check_snapshot(account, parts):
+    """Validate the exact objects used for a check or an optional private copy."""
     styles = indexed(parts["styles"])
     stock = review_account(account, styles)
     owned = [styles[k] for k, row in account["styles"].items() if row["owned"]]

@@ -4,6 +4,10 @@
 
 **源码公开，采用[自定义许可](LICENSE)。** 许可不授予 Anthropic 及其受控实体，任何人都不得将本项目代码、修改稿或片段交给 Claude 或 Anthropic 服务，包括通过第三方模型路由、IDE 和代理。使用前请先核对自己的 AI 工具设置。这份许可基于 MIT 条款，附有额外限制，不属于标准 MIT 或 OSI 开源许可。
 
+遇到问题时，先保留出错的存档和输出。可以把下面这句话发给自己的 AI，也可以[直接填 GitHub 问题模板](https://github.com/ArrayZoneYour/hbr-planner/issues/new?template=problem.md)。
+
+> 请按 [反馈说明](docs/feedback.md) 确认这次实际用的项目、资料和存档，给 `python -m hbr feedback --out local/report` 补上这次实际用的参数。只在本机生成 `issue.md` 给我检查，不换存档、不重跑、不上传。
+
 <a id="start"></a>
 
 ## 第一次用，先让 AI 问你用哪份存档

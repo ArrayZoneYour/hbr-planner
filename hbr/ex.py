@@ -1,5 +1,6 @@
 """Local EX proposal generation, untrusted input verification, and export."""
 
+import stat
 from collections import Counter
 from itertools import islice
 from pathlib import Path
@@ -11,7 +12,7 @@ from .ex_report import build_page, measure, resource_check
 from .ex_roles import JOBS, parties, profiles
 from .ex_search import find
 from .ex_turns import decode_move, simulate
-from .files import digest, integer, keys, load, pretty, write
+from .files import digest, integer, keys, label, load, pretty, write
 from .loadout import slots
 from .score import encounter
 
@@ -20,6 +21,33 @@ FORMAT = "hbr-ex-actions-v1"
 
 class NoRoute(ValueError):
     """This model had no usable team or actions. Other teams are still candidates."""
+
+
+class MissingSimulationTables(ValueError):
+    """Only absent simulation files qualify. Invalid data and read errors still fail."""
+
+    def __init__(self, files):
+        self.files = files
+        super().__init__("完整模拟缺少 " + "、".join(files) + "。请补齐同一版本的资料。")
+
+
+def require_simulation_tables(root, battle):
+    names = (
+        "accessories", "boosters", "chips", "characters", "support_skills",
+        "battle_config", "define_values", *battle["b"],
+    )
+    missing = []
+    for name in names:
+        path = root / (label(name) + ".json")
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            missing.append(path.name)
+            continue
+        if not stat.S_ISREG(mode):
+            raise ValueError(f"{path.name} 需要普通 JSON 文件")
+    if missing:
+        raise MissingSimulationTables(missing)
 
 
 class Problem:
@@ -49,7 +77,6 @@ class Problem:
         self.a = account
         self.edition = integer(edition, "期数", 1, 99999)
         self.ev = encounter(catalog.event(edition), "ex", at)
-        self.arm = Armory(catalog, account, self.ev)
         self.target = integer(
             target if target is not None else self.ev["highest_single"], "目标分", 1
         )
@@ -61,6 +88,8 @@ class Problem:
         battle = self.ev["battle"]
         if len(battle["b"]) != 1 or dict(battle["bn"][0]["r"]).get(self.element, 0) >= 0:
             raise ValueError("这份动作提案的模拟规则只适用于单体暗弱点 EX")
+        require_simulation_tables(catalog.root, battle)
+        self.arm = Armory(catalog, account, self.ev)
         self.raw = catalog.read(battle["b"][0])
         self.config = catalog.read("battle_config")
         self.defines = catalog.read("define_values")
@@ -239,6 +268,15 @@ def _teams(out, report, note):
     )
 
 
+def check_selection(report, hashes):
+    before = report["tables"]
+    events = {"event", "score_attack"}
+    if (hashes.keys() & events) != (before.keys() & events) or any(
+        hashes.get(k) != v for k, v in before.items()
+    ):
+        raise ValueError("选队期间资料发生变化，请核对原表后重试")
+
+
 def run_ex(args, catalog, account, *, credit=""):
     out = Path(args.out)
     if out.exists():
@@ -256,8 +294,11 @@ def run_ex(args, catalog, account, *, credit=""):
             return _teams(out, report, "本次没有适用的完整战斗模拟。")
         try:
             problem = Problem(catalog, account, args.event, args.at, args.rule, args.target)
-            if any(problem.bind["tables"].get(k) != v for k, v in report["tables"].items()):
-                raise ValueError("选队期间资料发生变化，请核对原表后重试")
+        except MissingSimulationTables as exc:
+            check_selection(report, catalog.hashes)
+            return dict(_teams(out, report, str(exc)), missing_tables=exc.files)
+        check_selection(report, problem.bind["tables"])
+        try:
             proposal, output, search = problem.solve(
                 args.width, credit=credit, optimize=args.optimize
             )

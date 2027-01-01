@@ -41,6 +41,9 @@ def parser():
             q.add_argument("--mode", choices=["normal", "ex"], required=True)
         return q
 
+    from .feedback import add_commands
+
+    add_commands(sub)
     command("demo", "运行虚构队伍示例，无需联网或账号", "out")
     f = command("fetch", "仅此命令会按需下载公共原表，先确认来源条款", "out")
     f.add_argument("--event", type=int, required=True)
@@ -171,6 +174,10 @@ def export(plan, account, out, catalog=None, *, credit=""):
 
 
 def run(a):
+    if a.cmd in ("feedback", "check-feedback"):
+        from .feedback import check_feedback, feedback
+
+        return feedback(a) if a.cmd == "feedback" else check_feedback(a)
     if a.cmd == "demo":
         return export(load(EXAMPLES / "plan.json"), load(EXAMPLES / "demo-account.json"), a.out)
     if a.cmd == "fetch":
@@ -243,6 +250,10 @@ def main():
     try:
         result = run(a)
         sys.stdout.write(pretty(result))
+        if a.cmd == "feedback" and a.include_account and not result["private_bundle"]:
+            return 2
+        if a.cmd == "check-feedback" and not result["matches"]:
+            return 2
         if a.cmd == "solve-ex" and not result["simulated"]:
             if a.teams_only and result["candidate_count"]:
                 return 0
